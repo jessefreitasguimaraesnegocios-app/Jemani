@@ -16,7 +16,7 @@ const COLUNAS_PRECO =
 const COLUNAS_CONFIG = 'id,chave,valor,descricao,updated_at'
 
 const COLUNAS_EMPRESA =
-  'id,usuario_id,nome_comercial,razao_social,cnpj,telefone,email,cidade,endereco_base,latitude,longitude,regioes_atendidas,categorias_ids,status,habilitada_receber,avaliacao_media,comissao_percentual,stripe_account_id,plano_acesso,valor_mensalidade,created_at,updated_at'
+  'id,usuario_id,nome_comercial,razao_social,cnpj,telefone,email,cidade,endereco_base,latitude,longitude,regioes_atendidas,categorias_ids,status,habilitada_receber,avaliacao_media,comissao_percentual,stripe_account_id,plano_acesso,valor_mensalidade,raio_atendimento_km,created_at,updated_at'
 
 /** Sem colunas opcionais (ex.: stripe_account_id / plano se migration atrasar). */
 const COLUNAS_EMPRESA_BASE =
@@ -129,6 +129,8 @@ function empresaDaLinha(linha: Record<string, unknown>): Empresa {
         : undefined,
     valor_mensalidade:
       linha.valor_mensalidade != null ? Number(linha.valor_mensalidade) : undefined,
+    raio_atendimento_km:
+      linha.raio_atendimento_km != null ? Number(linha.raio_atendimento_km) : undefined,
     created_at: String(linha.created_at),
     updated_at: String(linha.updated_at),
   }
@@ -288,7 +290,7 @@ export async function listarEmpresasNuvem(): Promise<Empresa[]> {
     data = completo.data
     error = completo.error
     // Colunas opcionais ausentes no banco (migration atrasada): tenta select base.
-    if (error && /stripe_account_id|plano_acesso|valor_mensalidade/i.test(error.message)) {
+    if (error && /stripe_account_id|plano_acesso|valor_mensalidade|raio_atendimento_km/i.test(error.message)) {
       const basico = await db.from('companies').select(COLUNAS_EMPRESA_BASE)
       data = basico.data
       error = basico.error
@@ -370,6 +372,7 @@ export async function gravarEmpresaNuvem(empresa: Empresa): Promise<void> {
     avaliacao_media: empresa.avaliacao_media,
     comissao_percentual: empresa.comissao_percentual ?? 10,
     stripe_account_id: empresa.stripe_account_id ?? null,
+    raio_atendimento_km: empresa.raio_atendimento_km ?? null,
     created_at: empresa.created_at,
     updated_at: empresa.updated_at,
   }
@@ -379,8 +382,12 @@ export async function gravarEmpresaNuvem(empresa: Empresa): Promise<void> {
     valor_mensalidade: empresa.valor_mensalidade ?? null,
   }
   const { error } = await db.from('companies').upsert(completo, { onConflict: 'id' })
-  if (error && /plano_acesso|valor_mensalidade/i.test(error.message)) {
-    const retry = await db.from('companies').upsert(base, { onConflict: 'id' })
+  if (error && /plano_acesso|valor_mensalidade|raio_atendimento_km/i.test(error.message)) {
+    const semRaio = { ...base }
+    if (/raio_atendimento_km/i.test(error.message)) {
+      delete (semRaio as { raio_atendimento_km?: number | null }).raio_atendimento_km
+    }
+    const retry = await db.from('companies').upsert(semRaio, { onConflict: 'id' })
     if (retry.error) throw new Error(retry.error.message)
     return
   }
@@ -411,6 +418,7 @@ export async function gravarEmpresasNuvem(empresas: Empresa[]): Promise<void> {
       avaliacao_media: empresa.avaliacao_media,
       comissao_percentual: empresa.comissao_percentual ?? 10,
       stripe_account_id: empresa.stripe_account_id ?? null,
+      raio_atendimento_km: empresa.raio_atendimento_km ?? null,
       created_at: empresa.created_at,
       updated_at: empresa.updated_at,
     })),

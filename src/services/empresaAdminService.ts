@@ -14,6 +14,7 @@ export interface DadosNovaEmpresa {
   longitude: number
   regioes_atendidas: string[]
   categorias_ids: string[]
+  raio_atendimento_km: number
   nome_gestor?: string
 }
 
@@ -58,6 +59,10 @@ export async function criarEmpresaNoSupabase(dados: DadosNovaEmpresa): Promise<E
     regioes_atendidas: data.empresa.regioes_atendidas ?? [],
     categorias_ids: data.empresa.categorias_ids ?? [],
     habilitada_receber: data.empresa.habilitada_receber ?? true,
+    raio_atendimento_km:
+      data.empresa.raio_atendimento_km != null
+        ? Number(data.empresa.raio_atendimento_km)
+        : undefined,
     avaliacao_media: Number(data.empresa.avaliacao_media ?? 5),
     comissao_percentual:
       data.empresa.comissao_percentual != null

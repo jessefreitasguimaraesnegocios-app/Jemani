@@ -1,10 +1,12 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { BadgeStatus } from '@/components/BadgeStatus'
 import { FotoPerfilCliente } from '@/components/FotoPerfilCliente'
 import { ModalFinalizarViagem } from '@/components/ModalFinalizarViagem'
 import { useAuth } from '@/contexts/AuthContext'
 import { SLUG_SHIELD } from '@/data/seed'
+import { usarIdioma } from '@/i18n/usarIdioma'
+import { motoristaLivreNoHorario, veiculoLivreNoHorario } from '@/services/atendimentoEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import { formatarData, formatarMoeda } from '@/utils/format'
 
@@ -17,6 +19,9 @@ export function EmpresaViagemDetalhePage() {
   const todosVeiculos = useDemoStore((s) => s.veiculos)
   const categorias = useDemoStore((s) => s.categorias)
   const perfis = useDemoStore((s) => s.perfis)
+  const viagens = useDemoStore((s) => s.viagens)
+  const agendamentos = useDemoStore((s) => s.agendamentosVeiculo)
+  const { t } = usarIdioma()
   const corridaShield = useMemo(
     () => categorias.find((c) => c.id === viagem?.categoria_id)?.slug === SLUG_SHIELD,
     [categorias, viagem?.categoria_id],
@@ -24,43 +29,51 @@ export function EmpresaViagemDetalhePage() {
   const motoristas = useMemo(
     () =>
       todosMotoristas.filter((m) => {
-        if (m.empresa_id !== empresa?.id || !m.disponivel) return false
-        if (corridaShield) return Boolean(m.eh_categoria_shield)
-        return true
+        if (m.empresa_id !== empresa?.id || m.status === 'inativo') return false
+        if (corridaShield && !m.eh_categoria_shield) return false
+        if (!viagem) return true
+        return motoristaLivreNoHorario({ motoristaId: m.id, viagem, viagens })
       }),
-    [todosMotoristas, empresa?.id, corridaShield],
-  )
-  const veiculosDaEmpresa = useMemo(
-    () =>
-      todosVeiculos.filter(
-        (v) => v.empresa_id === empresa?.id && v.status === 'disponivel',
-      ),
-    [todosVeiculos, empresa?.id],
+    [todosMotoristas, empresa?.id, corridaShield, viagem, viagens],
   )
   const veiculos = useMemo(() => {
-    if (!viagem) return veiculosDaEmpresa
-    const comCapacidade = veiculosDaEmpresa.filter((v) => v.capacidade >= viagem.passageiros)
-    return [...comCapacidade].sort((a, b) => {
-      const aMatch = a.categoria_id === viagem.categoria_id ? 0 : 1
-      const bMatch = b.categoria_id === viagem.categoria_id ? 0 : 1
-      if (aMatch !== bMatch) return aMatch - bMatch
-      return a.capacidade - b.capacidade
+    if (!viagem || !empresa) return []
+    return todosVeiculos.filter((v) => {
+      if (v.empresa_id !== empresa.id || v.status === 'inativo') return false
+      if (v.categoria_id !== viagem.categoria_id) return false
+      if (v.capacidade < viagem.passageiros) return false
+      return veiculoLivreNoHorario({
+        veiculoId: v.id,
+        viagem,
+        viagens,
+        agendamentos,
+      })
     })
-  }, [veiculosDaEmpresa, viagem])
-  const temVeiculoCategoriaExata = useMemo(
-    () => Boolean(viagem && veiculos.some((v) => v.categoria_id === viagem.categoria_id)),
-    [veiculos, viagem],
-  )
+  }, [todosVeiculos, empresa, viagem, viagens, agendamentos])
   const atribuirEquipe = useDemoStore((s) => s.atribuirEquipe)
   const solicitarFinalizacao = useDemoStore((s) => s.solicitarFinalizacao)
   const confirmarFinalizacao = useDemoStore((s) => s.confirmarFinalizacao)
 
   const [motoristaId, setMotoristaId] = useState('')
   const [veiculoId, setVeiculoId] = useState('')
+  const [trocarMotorista, setTrocarMotorista] = useState(false)
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
   const [mostrarFinalizar, setMostrarFinalizar] = useState(false)
   const [finalizando, setFinalizando] = useState(false)
+
+  const veiculoReservado = viagem?.veiculo_id
+    ? todosVeiculos.find((v) => v.id === viagem.veiculo_id)
+    : undefined
+
+  useEffect(() => {
+    if (!viagem) return
+    if (viagem.veiculo_id) setVeiculoId(viagem.veiculo_id)
+    const fixo = veiculoReservado?.motorista_fixo_id
+    if (fixo && motoristas.some((m) => m.id === fixo)) {
+      setMotoristaId((atual) => atual || fixo)
+    }
+  }, [viagem, veiculoReservado?.motorista_fixo_id, motoristas])
 
   if (!empresa || !viagem || (viagem.empresa_id && viagem.empresa_id !== empresa.id)) {
     return (
@@ -81,8 +94,9 @@ export function EmpresaViagemDetalhePage() {
     setErro('')
     setOk('')
     try {
-      atribuirEquipe(viagem!.id, motoristaId, veiculoId)
-      setOk('Equipe atribuída com sucesso')
+      atribuirEquipe(viagem!.id, motoristaId, viagem!.veiculo_id || veiculoId)
+      setTrocarMotorista(false)
+      setOk('Motorista confirmado')
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Erro')
     }
@@ -154,9 +168,25 @@ export function EmpresaViagemDetalhePage() {
         </div>
       </div>
 
-      {viagem.status === 'empresa_confirmada' && (
+      {viagem.status === 'motorista_atribuido' && !trocarMotorista && (
+        <div className="cartao">
+          <button type="button" className="btn-secundario" onClick={() => setTrocarMotorista(true)}>
+            {t('empresa.viagem.trocarMotorista')}
+          </button>
+        </div>
+      )}
+
+      {(viagem.status === 'empresa_confirmada' || trocarMotorista) && (
         <form className="cartao space-y-3" onSubmit={handleAtribuir}>
-          <h2 className="fonte-display text-2xl">Selecionar motorista e veículo</h2>
+          <h2 className="fonte-display text-2xl">
+            {viagem.veiculo_id ? t('empresa.viagem.soMotorista') : 'Selecionar motorista e veículo'}
+          </h2>
+          {veiculoReservado && (
+            <p className="text-sm">
+              {t('comum.veiculo')}: {veiculoReservado.marca} {veiculoReservado.modelo}
+              {veiculoReservado.placa ? ` · ${veiculoReservado.placa}` : ''}
+            </p>
+          )}
           <div>
             <label className="rotulo">Motorista</label>
             <select
@@ -175,6 +205,7 @@ export function EmpresaViagemDetalhePage() {
                 <option key={m.id} value={m.id}>
                   {m.nome} · CNH {m.categoria_cnh}
                   {m.eh_categoria_shield ? ' · Shield' : ''}
+                  {veiculoReservado?.motorista_fixo_id === m.id ? ' · fixo' : ''}
                 </option>
               ))}
             </select>
@@ -184,52 +215,35 @@ export function EmpresaViagemDetalhePage() {
               </p>
             )}
           </div>
-          <div>
-            <label className="rotulo">Veículo</label>
-            <select
-              className="campo"
-              value={veiculoId}
-              onChange={(e) => setVeiculoId(e.target.value)}
-              required
-              disabled={veiculos.length === 0}
-            >
-              <option value="">
-                {veiculos.length === 0 ? 'Nenhum veículo disponível' : 'Selecione'}
-              </option>
-              {veiculos.map((v) => {
-                const catVeiculo = categorias.find((c) => c.id === v.categoria_id)
-                const mesmaCategoria = v.categoria_id === viagem.categoria_id
-                return (
+          {!viagem.veiculo_id && (
+            <div>
+              <label className="rotulo">Veículo</label>
+              <select
+                className="campo"
+                value={veiculoId}
+                onChange={(e) => setVeiculoId(e.target.value)}
+                required
+                disabled={veiculos.length === 0}
+              >
+                <option value="">
+                  {veiculos.length === 0 ? 'Nenhum veículo disponível' : 'Selecione'}
+                </option>
+                {veiculos.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.marca} {v.modelo} · {catVeiculo?.nome ?? 'Categoria'} · {v.capacidade}{' '}
-                    lugares · {v.placa}
-                    {mesmaCategoria ? ' ★' : ''}
+                    {v.marca} {v.modelo} · {v.capacidade} lugares · {v.placa}
                   </option>
-                )
-              })}
-            </select>
-            {veiculos.length === 0 ? (
-              <p className="mt-1 text-xs text-[var(--color-danger)]">
-                Cadastre um veículo disponível com capacidade para {viagem.passageiros}{' '}
-                passageiro(s) em{' '}
-                <Link to="/empresa/veiculos" className="underline">
-                  Veículos
-                </Link>
-                .
-              </p>
-            ) : !temVeiculoCategoriaExata ? (
-              <p className="mt-1 text-xs text-[var(--color-slate)]">
-                Nenhum veículo da categoria {cat?.nome}. Mostrando outros disponíveis da frota com
-                capacidade suficiente — prefira cadastrar um {cat?.nome} quando possível.
-              </p>
-            ) : (
-              <p className="mt-1 text-xs text-[var(--color-slate)]">
-                ★ = mesma categoria da reserva ({cat?.nome}).
-              </p>
-            )}
-          </div>
+                ))}
+              </select>
+              {veiculos.length === 0 && (
+                <p className="mt-1 text-xs text-[var(--color-danger)]">
+                  Nenhum {cat?.nome} livre nesse horário com capacidade para {viagem.passageiros}{' '}
+                  passageiro(s).
+                </p>
+              )}
+            </div>
+          )}
           <button type="submit" className="btn-ouro">
-            Confirmar equipe
+            Confirmar motorista
           </button>
         </form>
       )}

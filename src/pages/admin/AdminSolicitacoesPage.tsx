@@ -18,6 +18,7 @@ export function AdminSolicitacoesPage() {
   const empresas = useDemoStore((s) => s.empresas)
   const veiculos = useDemoStore((s) => s.veiculos)
   const viagens = useDemoStore((s) => s.viagens)
+  const agendamentos = useDemoStore((s) => s.agendamentosVeiculo)
   const atribuicoes = useDemoStore((s) => s.atribuicoes)
   const enviarOfertaEmailEmpresa = useDemoStore((s) => s.enviarOfertaEmailEmpresa)
   const [msg, setMsg] = useState('')
@@ -44,6 +45,7 @@ export function AdminSolicitacoesPage() {
         viagem.origem_lng,
         viagem.categoria_id,
         veiculos,
+        { viagem, viagens, agendamentos },
       )
       mapa.set(
         viagem.id,
@@ -63,7 +65,7 @@ export function AdminSolicitacoesPage() {
       )
     }
     return mapa
-  }, [corridasDisponiveis, empresas, atribuicoes, veiculos])
+  }, [corridasDisponiveis, empresas, atribuicoes, veiculos, viagens, agendamentos])
 
   async function enviarOferta(viagemId: string, empresaId: string) {
     setErro('')

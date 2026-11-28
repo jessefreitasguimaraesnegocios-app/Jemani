@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { BotaoSalvar } from '@/components/BotaoSalvar'
 import { CampoEndereco } from '@/components/CampoEndereco'
+import { CampoRaioAtendimento } from '@/components/CampoRaioAtendimento'
+import { raioDaEmpresa, raioInformadoValido } from '@/services/atendimentoEmpresa'
 import type { CategoriaVeiculo, Empresa, EnderecoLocal } from '@/types'
 import { enderecoProntoParaReserva } from '@/utils/endereco'
 import './FormularioNovaEmpresa.css'
@@ -31,6 +33,7 @@ export function FormularioEditarEmpresa({ empresa, categorias, onSalvar }: Props
   const [telefone, setTelefone] = useState(empresa.telefone)
   const [cidade, setCidade] = useState(empresa.cidade)
   const [regioes, setRegioes] = useState(empresa.regioes_atendidas.join(', '))
+  const [raio, setRaio] = useState(String(raioDaEmpresa(empresa)))
   const [categoriasIds, setCategoriasIds] = useState(empresa.categorias_ids)
   const [endereco, setEndereco] = useState<EnderecoLocal | null>(() =>
     enderecoDaEmpresa(empresa),
@@ -44,6 +47,7 @@ export function FormularioEditarEmpresa({ empresa, categorias, onSalvar }: Props
     setTelefone(empresa.telefone)
     setCidade(empresa.cidade)
     setRegioes(empresa.regioes_atendidas.join(', '))
+    setRaio(String(raioDaEmpresa(empresa)))
     setCategoriasIds(empresa.categorias_ids)
     setEndereco(enderecoDaEmpresa(empresa))
     setErro('')
@@ -64,6 +68,10 @@ export function FormularioEditarEmpresa({ empresa, categorias, onSalvar }: Props
     if (categoriasIds.length === 0) {
       setErro('Selecione ao menos uma categoria de veículo.')
       throw new Error('categoria')
+    }
+    if (!raioInformadoValido(raio)) {
+      setErro('Informe o raio de atendimento entre 1 e 500 km.')
+      throw new Error('raio')
     }
     const listaRegioes = regioes
       .split(',')
@@ -100,6 +108,7 @@ export function FormularioEditarEmpresa({ empresa, categorias, onSalvar }: Props
         ? listaRegioes
         : ([cidade.trim() || endereco?.cidade || empresa.cidade].filter(Boolean) as string[]),
       categorias_ids: categoriasIds,
+      raio_atendimento_km: Number(raio),
       endereco_base,
       latitude,
       longitude,
@@ -191,6 +200,8 @@ export function FormularioEditarEmpresa({ empresa, categorias, onSalvar }: Props
         onChange={setEndereco}
         placeholder="Ex.: 350 5th Ave, New York"
       />
+
+      <CampoRaioAtendimento id="edit-emp-raio" valor={raio} onChange={setRaio} />
 
       <div>
         <p className="rotulo">Categorias atendidas</p>

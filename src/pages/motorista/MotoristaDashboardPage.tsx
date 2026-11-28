@@ -15,6 +15,7 @@ import { usarAvisoDoSistema } from '@/hooks/usarAvisoDoSistema'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import { usarAbaMotorista } from '@/layouts/LayoutMotorista'
 import { turnoAberto } from '@/services/turnoEmpresa'
+import { MotoristaAgenda } from '@/pages/motorista/MotoristaAgenda'
 import { MotoristaMenuPainel } from '@/pages/motorista/MotoristaMenuPainel'
 import { useDemoStore } from '@/store/demoStore'
 import type { StatusViagem } from '@/types'
@@ -87,10 +88,11 @@ export function MotoristaDashboardPage() {
   const [avisoGps, setAvisoGps] = useState('')
   const [gpsLat, setGpsLat] = useState<number | undefined>()
   const [gpsLng, setGpsLng] = useState<number | undefined>()
-  const { aba } = usarAbaMotorista()
+  const { aba, escolherAba } = usarAbaMotorista()
   const { t } = usarIdioma()
 
   const veiculos = useDemoStore((s) => s.veiculos)
+  const categorias = useDemoStore((s) => s.categorias)
   const marcarParadaHourlyChegou = useDemoStore((s) => s.marcarParadaHourlyChegou)
   const [viagemSelecionadaId, setViagemSelecionadaId] = useState<string | null>(null)
   const proxima =
@@ -182,6 +184,16 @@ export function MotoristaDashboardPage() {
             titulo={empresas.find((empresa) => empresa.id === motorista.empresa_id)?.nome_comercial}
           />
         </div>
+      ) : aba === 'agenda' ? (
+        <MotoristaAgenda
+          viagens={viagens}
+          veiculos={veiculos}
+          categorias={categorias}
+          aoAbrir={(viagemId) => {
+            setViagemSelecionadaId(viagemId)
+            escolherAba('corrida')
+          }}
+        />
       ) : aba === 'carro' ? (
         <AgendamentoCarro motoristaId={motorista.id} empresaId={motorista.empresa_id} />
       ) : !proxima ? (

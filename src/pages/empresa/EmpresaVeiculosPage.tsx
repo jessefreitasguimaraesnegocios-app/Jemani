@@ -1,9 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { BotaoSalvar } from '@/components/BotaoSalvar'
+import { CampoRaioAtendimento } from '@/components/CampoRaioAtendimento'
 import { SeletorFotoVeiculo } from '@/components/SeletorFotoVeiculo'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
+import { raioDaEmpresa, raioInformadoValido } from '@/services/atendimentoEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import type { AgendamentoVeiculo, StatusEntidade, TipoServicoVeiculo, Veiculo } from '@/types'
 import { formatarData } from '@/utils/format'
@@ -133,6 +135,7 @@ export function EmpresaVeiculosPage() {
   const agendamentos = useDemoStore((s) => s.agendamentosVeiculo)
   const viagens = useDemoStore((s) => s.viagens)
   const salvarVeiculo = useDemoStore((s) => s.salvarVeiculo)
+  const salvarEmpresa = useDemoStore((s) => s.salvarEmpresa)
   const excluirVeiculo = useDemoStore((s) => s.excluirVeiculo)
   const agendarServicoVeiculo = useDemoStore((s) => s.agendarServicoVeiculo)
   const removerAgendamentoVeiculo = useDemoStore((s) => s.removerAgendamentoVeiculo)
@@ -142,6 +145,8 @@ export function EmpresaVeiculosPage() {
   const [categoriaId, setCategoriaId] = useState(categorias[0]?.id ?? '')
   const [capacidade, setCapacidade] = useState(4)
   const [placa, setPlaca] = useState('')
+  const [motoristaFixoId, setMotoristaFixoId] = useState('')
+  const [raio, setRaio] = useState('80')
   const [fotoUrl, setFotoUrl] = useState<string | undefined>()
   const [cadastroAberto, setCadastroAberto] = useState(false)
   const [editandoId, setEditandoId] = useState<string | null>(null)
@@ -151,6 +156,10 @@ export function EmpresaVeiculosPage() {
   const [confirmando, setConfirmando] = useState<Veiculo | null>(null)
 
   const mapaCategorias = useMemo(() => new Map(categorias.map((c) => [c.id, c.nome])), [categorias])
+  const motoristasDaEmpresa = useMemo(
+    () => motoristas.filter((m) => m.empresa_id === empresa?.id && m.status !== 'inativo'),
+    [motoristas, empresa?.id],
+  )
   const porVeiculo = useMemo(() => {
     const mapa = new Map<string, AgendamentoVeiculo[]>()
     for (const item of agendamentos ?? []) {
@@ -164,6 +173,11 @@ export function EmpresaVeiculosPage() {
     }
     return mapa
   }, [agendamentos, empresa])
+
+  useEffect(() => {
+    if (!empresa) return
+    setRaio(String(raioDaEmpresa(empresa)))
+  }, [empresa?.id, empresa?.raio_atendimento_km])
 
   if (!empresa) return null
 
@@ -179,6 +193,7 @@ export function EmpresaVeiculosPage() {
     setMarca('')
     setModelo('')
     setPlaca('')
+    setMotoristaFixoId('')
     setFotoUrl(undefined)
     setAno(new Date().getFullYear())
     setCapacidade(4)
@@ -195,6 +210,7 @@ export function EmpresaVeiculosPage() {
     setCategoriaId(veiculo.categoria_id)
     setCapacidade(veiculo.capacidade)
     setPlaca(veiculo.placa ?? '')
+    setMotoristaFixoId(veiculo.motorista_fixo_id ?? '')
     setFotoUrl(veiculo.fotos[0])
     setCadastroAberto(true)
     setMsg('')
@@ -257,6 +273,7 @@ export function EmpresaVeiculosPage() {
         categoria_id: categoriaId,
         capacidade,
         placa: placa.trim(),
+        motorista_fixo_id: motoristaFixoId || undefined,
         fotos: fotoUrl ? [fotoUrl] : [],
         ar_condicionado: true,
         bagageiro: true,
@@ -328,6 +345,25 @@ export function EmpresaVeiculosPage() {
   return (
     <div className="animar-entrada space-y-4">
       <h1 className="fonte-display text-3xl">{t('empresa.veiculos.titulo')}</h1>
+      <div className="cartao space-y-3">
+        <CampoRaioAtendimento id="empresa-frota-raio" valor={raio} onChange={setRaio} />
+        <button
+          type="button"
+          className="btn-secundario"
+          onClick={() => {
+            if (!raioInformadoValido(raio)) {
+              setErro('Informe o raio de atendimento entre 1 e 500 km.')
+              setMsg('')
+              return
+            }
+            salvarEmpresa({ id: empresa.id, raio_atendimento_km: Number(raio) })
+            setErro('')
+            setMsg(t('raio.salvo'))
+          }}
+        >
+          {t('comum.salvar')}
+        </button>
+      </div>
       {erro && <p className="veiculo-erro">{erro}</p>}
       <div className="veiculo-lista">
         {veiculos.map((v) => (
@@ -342,6 +378,9 @@ export function EmpresaVeiculosPage() {
               <p className="veiculo-meta">
                 {mapaCategorias.get(v.categoria_id) ?? ''} · {t('empresa.veiculos.lugares', { n: v.capacidade })}
                 {v.placa ? ` · ${v.placa}` : ''}
+                {v.motorista_fixo_id
+                  ? ` · ${motoristas.find((m) => m.id === v.motorista_fixo_id)?.nome ?? t('empresa.veiculos.motoristaFixo')}`
+                  : ''}
               </p>
               <div className="veiculo-acoes">
                 <button type="button" className="btn-secundario" onClick={() => abrirEdicao(v)}>
@@ -443,6 +482,27 @@ export function EmpresaVeiculosPage() {
                   </option>
                 ))}
               </select>
+            </div>
+            <div className="veiculo-campo-largo">
+              <label className="rotulo" htmlFor="vei-fixo">
+                {t('empresa.veiculos.motoristaFixo')}
+              </label>
+              <select
+                id="vei-fixo"
+                className="campo"
+                value={motoristaFixoId}
+                onChange={(e) => setMotoristaFixoId(e.target.value)}
+              >
+                <option value="">{t('empresa.veiculos.semMotoristaFixo')}</option>
+                {motoristasDaEmpresa.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nome}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-sm text-[var(--color-slate)]">
+                {t('empresa.veiculos.motoristaFixoDica')}
+              </p>
             </div>
             <div>
               <label className="rotulo" htmlFor="vei-placa">

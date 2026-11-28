@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { LiberacaoAceiteAutomatico } from '@/components/AceiteAutomaticoEmpresa'
+import { CampoRaioAtendimento } from '@/components/CampoRaioAtendimento'
+import { raioDaEmpresa, raioInformadoValido } from '@/services/atendimentoEmpresa'
 import { FormularioEditarEmpresa } from '@/components/FormularioEditarEmpresa'
 import { FormularioNovaEmpresa } from '@/components/FormularioNovaEmpresa'
 import { usarIdioma } from '@/i18n/usarIdioma'
@@ -38,6 +40,7 @@ export function AdminEmpresasPage() {
   const [erro, setErro] = useState('')
   const [mostrarForm, setMostrarForm] = useState(false)
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
+  const [raioStatus, setRaioStatus] = useState('80')
   const [fraseExclusao, setFraseExclusao] = useState('')
   const [excluindo, setExcluindo] = useState(false)
   const [erroExclusao, setErroExclusao] = useState('')
@@ -47,6 +50,11 @@ export function AdminEmpresasPage() {
     [empresas, empresaAbertaId],
   )
   const aplicarEmpresasNuvem = useDemoStore((s) => s.aplicarEmpresasNuvem)
+
+  useEffect(() => {
+    if (!empresaAberta) return
+    setRaioStatus(String(raioDaEmpresa(empresaAberta)))
+  }, [empresaAberta])
 
   useEffect(() => {
     let ativo = true
@@ -279,6 +287,26 @@ export function AdminEmpresasPage() {
 
                     <div className="admin-empresa-bloco">
                       <h3>Gestão de status</h3>
+                      <CampoRaioAtendimento
+                        id={`status-raio-${e.id}`}
+                        valor={raioStatus}
+                        onChange={setRaioStatus}
+                      />
+                      <button
+                        type="button"
+                        className="btn-secundario !py-2"
+                        onClick={() => {
+                          if (!raioInformadoValido(raioStatus)) {
+                            setErro('Informe o raio de atendimento entre 1 e 500 km.')
+                            return
+                          }
+                          salvarEmpresa({ id: e.id, raio_atendimento_km: Number(raioStatus) })
+                          setMsg(`Raio de ${e.nome_comercial} atualizado para ${raioStatus} km.`)
+                          setErro('')
+                        }}
+                      >
+                        Salvar raio
+                      </button>
                       <div className="admin-empresa-acoes">
                         <button
                           type="button"

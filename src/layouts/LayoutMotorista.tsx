@@ -8,13 +8,17 @@ import './LayoutMotorista.css'
 
 export type AbaMotorista =
   | 'corrida'
+  | 'agenda'
   | 'chat'
   | 'carro'
   | 'perfil'
   | 'historico'
   | 'configuracao'
 
-const ContextoAbaMotorista = createContext<{ aba: AbaMotorista }>({ aba: 'corrida' })
+const ContextoAbaMotorista = createContext<{
+  aba: AbaMotorista
+  escolherAba: (aba: AbaMotorista) => void
+}>({ aba: 'corrida', escolherAba: () => undefined })
 
 export function usarAbaMotorista() {
   return useContext(ContextoAbaMotorista)
@@ -26,6 +30,7 @@ export function LayoutMotorista() {
   const navigate = useNavigate()
   const motorista = useDemoStore((s) => s.obterMotoristaDoUsuario(usuario?.id ?? ''))
   const turnos = useDemoStore((s) => s.turnos)
+  const viagens = useDemoStore((s) => s.viagens)
   const notificacoes = useDemoStore((s) => s.notificacoes)
   const iniciarTurno = useDemoStore((s) => s.iniciarTurno)
   const encerrarTurno = useDemoStore((s) => s.encerrarTurno)
@@ -42,6 +47,20 @@ export function LayoutMotorista() {
     [notificacoes, usuario?.id],
   )
   const qtdChat = alertasChat.length
+  const qtdAgenda = useMemo(() => {
+    if (!motorista) return 0
+    return viagens.filter(
+      (viagem) =>
+        viagem.motorista_id === motorista.id &&
+        [
+          'motorista_atribuido',
+          'motorista_a_caminho',
+          'motorista_chegou',
+          'passageiro_embarcou',
+          'viagem_em_andamento',
+        ].includes(viagem.status),
+    ).length
+  }, [motorista, viagens])
 
   useEffect(() => {
     if (!menuAberto) return
@@ -122,6 +141,18 @@ export function LayoutMotorista() {
               </button>
               <button
                 type="button"
+                className={`layout-motorista-item ${aba === 'agenda' ? 'layout-motorista-item--ativo' : ''}`}
+                onClick={() => escolherAba('agenda')}
+              >
+                <span className="layout-motorista-item-linha">
+                  {t('motorista.agenda')}
+                  {qtdAgenda > 1 && (
+                    <span className="layout-motorista-badge">{qtdAgenda > 9 ? '9+' : qtdAgenda}</span>
+                  )}
+                </span>
+              </button>
+              <button
+                type="button"
                 className={`layout-motorista-item ${aba === 'chat' ? 'layout-motorista-item--ativo' : ''}`}
                 onClick={() => escolherAba('chat')}
               >
@@ -170,7 +201,7 @@ export function LayoutMotorista() {
           )}
         </div>
       </header>
-      <ContextoAbaMotorista.Provider value={{ aba }}>
+      <ContextoAbaMotorista.Provider value={{ aba, escolherAba }}>
         <main>
           <Outlet />
         </main>

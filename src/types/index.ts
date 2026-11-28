@@ -95,6 +95,8 @@ export interface Empresa {
   plano_acesso?: PlanoAcessoEmpresa
   /** Valor mensal em USD; se vazio, usa a config mensalidade_padrao. */
   valor_mensalidade?: number
+  /** Distância máxima do embarque até a base, em km. */
+  raio_atendimento_km?: number
   created_at: string
   updated_at: string
 }
@@ -139,6 +141,8 @@ export interface Veiculo {
   bagageiro: boolean
   fotos: string[]
   placa?: string
+  /** Quando preenchido, a corrida deste veículo já sai com este motorista. */
+  motorista_fixo_id?: string
   status: StatusEntidade
   created_at: string
   updated_at: string

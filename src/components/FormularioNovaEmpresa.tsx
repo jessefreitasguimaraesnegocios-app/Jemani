@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { BotaoSalvar } from '@/components/BotaoSalvar'
 import { CampoEndereco } from '@/components/CampoEndereco'
+import { CampoRaioAtendimento } from '@/components/CampoRaioAtendimento'
+import { raioInformadoValido } from '@/services/atendimentoEmpresa'
 import { criarEmpresaNoSupabase } from '@/services/empresaAdminService'
 import type { CategoriaVeiculo, Empresa, EnderecoLocal } from '@/types'
 import {
@@ -27,6 +29,7 @@ export function FormularioNovaEmpresa({ categorias, onCriada, onCancelar }: Prop
   const [telefone, setTelefone] = useState('')
   const [cidade, setCidade] = useState('')
   const [regioes, setRegioes] = useState('')
+  const [raio, setRaio] = useState('80')
   const [endereco, setEndereco] = useState<EnderecoLocal | null>(null)
   const [categoriasIds, setCategoriasIds] = useState<string[]>(
     categorias.filter((c) => c.ativo).map((c) => c.id),
@@ -72,6 +75,10 @@ export function FormularioNovaEmpresa({ categorias, onCriada, onCancelar }: Prop
       setErro('Selecione ao menos uma categoria de veículo.')
       throw new Error('categoria')
     }
+    if (!raioInformadoValido(raio)) {
+      setErro('Informe o raio de atendimento entre 1 e 500 km.')
+      throw new Error('raio')
+    }
     try {
       const listaRegioes = regioes
         .split(',')
@@ -92,6 +99,7 @@ export function FormularioNovaEmpresa({ categorias, onCriada, onCancelar }: Prop
           ? listaRegioes
           : ([cidade.trim() || endereco.cidade].filter(Boolean) as string[]),
         categorias_ids: categoriasIds,
+        raio_atendimento_km: Number(raio),
         nome_gestor: `Gestor ${nomeComercial.trim()}`,
       })
       onCriada(empresa, senha)
@@ -289,6 +297,8 @@ export function FormularioNovaEmpresa({ categorias, onCriada, onCancelar }: Prop
         onChange={setEndereco}
         placeholder="Ex.: 350 5th Ave, New York"
       />
+
+      <CampoRaioAtendimento id="emp-raio" valor={raio} onChange={setRaio} />
 
       <div>
         <p className="rotulo">Categorias atendidas</p>

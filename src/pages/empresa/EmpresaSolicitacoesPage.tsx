@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { OpcoesAceiteAutomatico } from '@/components/AceiteAutomaticoEmpresa'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
+import { empresaPodeAtenderCorrida } from '@/services/atendimentoEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import { formatarData, formatarMoeda } from '@/utils/format'
 
@@ -13,9 +14,12 @@ export function EmpresaSolicitacoesPage() {
   const atribuicoes = useDemoStore((s) => s.atribuicoes)
   const viagens = useDemoStore((s) => s.viagens)
   const categorias = useDemoStore((s) => s.categorias)
+  const veiculos = useDemoStore((s) => s.veiculos)
+  const agendamentos = useDemoStore((s) => s.agendamentosVeiculo)
   const aceitarViagem = useDemoStore((s) => s.aceitarViagem)
   const recusarViagem = useDemoStore((s) => s.recusarViagem)
   const [erro, setErro] = useState('')
+  const [ok, setOk] = useState('')
 
   if (!empresa) return <div className="cartao">{t('hist.empresaAusente')}</div>
 
@@ -28,6 +32,17 @@ export function EmpresaSolicitacoesPage() {
       const viagem = viagens.find((v) => v.id === a.viagem_id)
       if (!viagem || !['aguardando_empresa', 'oferta_enviada', 'paid'].includes(viagem.status))
         continue
+      if (
+        !empresaPodeAtenderCorrida({
+          empresa,
+          viagem,
+          veiculos,
+          viagens,
+          agendamentos,
+        }).ok
+      ) {
+        continue
+      }
       vistas.add(a.viagem_id)
       lista.push({ atribuicao: a, viagem })
     }
@@ -36,8 +51,19 @@ export function EmpresaSolicitacoesPage() {
 
   function aceitar(viagemId: string) {
     setErro('')
+    setOk('')
     try {
-      aceitarViagem(viagemId, empresa!.id)
+      const aceita = aceitarViagem(viagemId, empresa!.id)
+      const carro = veiculos.find((item) => item.id === aceita.veiculo_id)
+      const nomeCarro = carro ? `${carro.marca} ${carro.modelo}` : t('comum.veiculo')
+      if (aceita.motorista_id) {
+        const nome =
+          useDemoStore.getState().motoristas.find((item) => item.id === aceita.motorista_id)?.nome ??
+          t('comum.motorista')
+        setOk(t('empresa.solicitacoes.aceitaFixa', { veiculo: nomeCarro, motorista: nome }))
+        return
+      }
+      setOk(t('empresa.solicitacoes.aceitaVeiculo', { veiculo: nomeCarro }))
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Erro ao aceitar')
     }
@@ -54,6 +80,7 @@ export function EmpresaSolicitacoesPage() {
         <OpcoesAceiteAutomatico key={empresa.id} empresaId={empresa.id} />
       </div>
       {erro && <p className="text-sm text-[var(--color-danger)]">{erro}</p>}
+      {ok && <p className="text-sm text-[var(--color-success)]">{ok}</p>}
       {ofertas.length === 0 && (
         <div className="cartao text-[var(--color-slate)]">
           Nenhuma solicitação disponível no momento.

@@ -42,6 +42,7 @@ Deno.serve(async (req: Request) => {
       longitude?: number
       regioes_atendidas?: string[]
       categorias_ids?: string[]
+      raio_atendimento_km?: number
       nome_gestor?: string
     }
 
@@ -67,6 +68,10 @@ Deno.serve(async (req: Request) => {
     }
     if (typeof payload.latitude !== 'number' || typeof payload.longitude !== 'number') {
       return json({ erro: 'Informe o endereço-base com coordenadas (rua e número).' }, 400)
+    }
+    const raio = Number(payload.raio_atendimento_km)
+    if (!Number.isInteger(raio) || raio < 1 || raio > 500) {
+      return json({ erro: 'Informe o raio de atendimento entre 1 e 500 km.' }, 400)
     }
 
     const admin = createClient(url, service)
@@ -121,6 +126,7 @@ Deno.serve(async (req: Request) => {
       longitude: payload.longitude,
       regioes_atendidas: payload.regioes_atendidas?.filter(Boolean) ?? [cidade],
       categorias_ids: (payload.categorias_ids ?? []).filter((id) => UUID.test(id)),
+      raio_atendimento_km: raio,
       status: 'ativa',
       habilitada_receber: true,
       avaliacao_media: 5,

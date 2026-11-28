@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Ellipsis } from 'lucide-react'
 import { BotaoSalvar } from '@/components/BotaoSalvar'
+import { CampoRaioAtendimento } from '@/components/CampoRaioAtendimento'
 import { usarIdioma } from '@/i18n/usarIdioma'
+import { raioDaEmpresa, raioInformadoValido } from '@/services/atendimentoEmpresa'
+import { useDemoStore } from '@/store/demoStore'
 import { supabase, supabaseConfigurado } from '@/lib/supabase'
 import {
   buscarRegraAceite,
@@ -208,6 +211,10 @@ function FormularioAceiteAutomatico({
   const [todos, setTodos] = useState(regra.limite_diario === null)
   const [limite, setLimite] = useState(String(regra.limite_diario ?? 10))
   const [erro, setErro] = useState(false)
+  const [erroRaio, setErroRaio] = useState(false)
+  const empresa = useDemoStore((s) => s.empresas.find((item) => item.id === regra.empresa_id))
+  const salvarEmpresa = useDemoStore((s) => s.salvarEmpresa)
+  const [raio, setRaio] = useState(String(raioDaEmpresa(empresa ?? { raio_atendimento_km: undefined })))
   const [aceitosHoje, setAceitosHoje] = useState<number | null>(aceitosIniciais)
 
   useEffect(() => {
@@ -215,7 +222,8 @@ function FormularioAceiteAutomatico({
     setMinimo(String(regra.valor_minimo_usd))
     setTodos(regra.limite_diario === null)
     setLimite(String(regra.limite_diario ?? 10))
-  }, [regra.empresa_id, regra.ligada, regra.limite_diario, regra.liberada, regra.valor_minimo_usd])
+    setRaio(String(raioDaEmpresa(empresa ?? { raio_atendimento_km: undefined })))
+  }, [regra.empresa_id, regra.ligada, regra.limite_diario, regra.liberada, regra.valor_minimo_usd, empresa?.raio_atendimento_km])
 
   useEffect(() => {
     setAceitosHoje(aceitosIniciais)
@@ -244,7 +252,15 @@ function FormularioAceiteAutomatico({
 
   async function salvar() {
     setErro(false)
+    setErroRaio(false)
+    if (!raioInformadoValido(raio)) {
+      setErroRaio(true)
+      throw new Error('raio')
+    }
     try {
+      if (empresa) {
+        salvarEmpresa({ id: empresa.id, raio_atendimento_km: Number(raio) })
+      }
       await salvarRegraAceite({
         ...regra,
         ligada,
@@ -281,6 +297,7 @@ function FormularioAceiteAutomatico({
           <input type="checkbox" checked={ligada} onChange={(e) => setLigada(e.target.checked)} />
           {t('aceiteAuto.ativar')}
         </label>
+        <CampoRaioAtendimento id={`${regra.empresa_id}-raio`} valor={raio} onChange={setRaio} />
         <label className="block text-sm">
           {t('aceiteAuto.minimo')}
           <input className="campo mt-1" type="number" required min={0} max={9999999999.99}
@@ -314,8 +331,10 @@ function FormularioAceiteAutomatico({
       <BotaoSalvar className="btn-ouro" aoSalvar={salvar} rotuloOk={t('comum.salvo')}>
         {t('comum.salvar')}
       </BotaoSalvar>
-      {erro && (
-        <p role="alert" className="text-sm text-[var(--color-danger)]">{t('aceiteAuto.erro')}</p>
+      {(erro || erroRaio) && (
+        <p role="alert" className="text-sm text-[var(--color-danger)]">
+          {erroRaio ? t('raio.dica') : t('aceiteAuto.erro')}
+        </p>
       )}
     </form>
   )

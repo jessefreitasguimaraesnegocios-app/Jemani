@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BotaoSalvar } from '@/components/BotaoSalvar'
+import { CampoRaioAtendimento } from '@/components/CampoRaioAtendimento'
 import { SeletorFotoVeiculo } from '@/components/SeletorFotoVeiculo'
 import { usarIdioma } from '@/i18n/usarIdioma'
+import { raioDaEmpresa, raioInformadoValido } from '@/services/atendimentoEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import type { StatusEntidade, Veiculo } from '@/types'
 import '../empresa/EmpresaVeiculosPage.css'
@@ -13,7 +15,9 @@ export function AdminFrotaVeiculos() {
   const categorias = useDemoStore((s) => s.categorias)
   const veiculos = useDemoStore((s) => s.veiculos)
   const viagens = useDemoStore((s) => s.viagens)
+  const motoristas = useDemoStore((s) => s.motoristas)
   const salvarVeiculo = useDemoStore((s) => s.salvarVeiculo)
+  const salvarEmpresa = useDemoStore((s) => s.salvarEmpresa)
   const excluirVeiculo = useDemoStore((s) => s.excluirVeiculo)
 
   const [filtroEmpresa, setFiltroEmpresa] = useState('')
@@ -26,6 +30,8 @@ export function AdminFrotaVeiculos() {
   const [categoriaId, setCategoriaId] = useState(categorias[0]?.id ?? '')
   const [capacidade, setCapacidade] = useState(4)
   const [placa, setPlaca] = useState('')
+  const [motoristaFixoId, setMotoristaFixoId] = useState('')
+  const [raio, setRaio] = useState('80')
   const [status, setStatus] = useState<StatusEntidade>('disponivel')
   const [fotoUrl, setFotoUrl] = useState<string | undefined>()
   const [msg, setMsg] = useState('')
@@ -36,6 +42,17 @@ export function AdminFrotaVeiculos() {
     [empresas],
   )
   const mapaCategorias = useMemo(() => new Map(categorias.map((c) => [c.id, c.nome])), [categorias])
+  const mapaMotoristas = useMemo(() => new Map(motoristas.map((m) => [m.id, m.nome])), [motoristas])
+  const motoristasDaEmpresa = useMemo(
+    () => motoristas.filter((m) => m.empresa_id === empresaId && m.status !== 'inativo'),
+    [motoristas, empresaId],
+  )
+  const empresaFiltrada = empresas.find((e) => e.id === filtroEmpresa)
+
+  useEffect(() => {
+    if (!empresaFiltrada) return
+    setRaio(String(raioDaEmpresa(empresaFiltrada)))
+  }, [empresaFiltrada])
 
   const lista = useMemo(() => {
     const base = filtroEmpresa
@@ -59,6 +76,7 @@ export function AdminFrotaVeiculos() {
     setCategoriaId(categorias[0]?.id ?? '')
     setCapacidade(4)
     setPlaca('')
+    setMotoristaFixoId('')
     setStatus('disponivel')
     setFotoUrl(undefined)
   }
@@ -73,6 +91,7 @@ export function AdminFrotaVeiculos() {
     setCategoriaId(veiculo.categoria_id)
     setCapacidade(veiculo.capacidade)
     setPlaca(veiculo.placa ?? '')
+    setMotoristaFixoId(veiculo.motorista_fixo_id ?? '')
     setStatus(veiculo.status)
     setFotoUrl(veiculo.fotos[0])
     setMsg('')
@@ -109,6 +128,7 @@ export function AdminFrotaVeiculos() {
         categoria_id: categoriaId,
         capacidade,
         placa: placa.trim(),
+        motorista_fixo_id: motoristaFixoId || undefined,
         fotos: fotoUrl ? [fotoUrl] : [],
         ar_condicionado: true,
         bagageiro: true,
@@ -178,6 +198,28 @@ export function AdminFrotaVeiculos() {
           )}
         </div>
       </div>
+
+      {empresaFiltrada && (
+        <div className="cartao space-y-3">
+          <CampoRaioAtendimento id="frota-raio" valor={raio} onChange={setRaio} />
+          <button
+            type="button"
+            className="btn-secundario"
+            onClick={() => {
+              if (!raioInformadoValido(raio)) {
+                setErro('Informe o raio de atendimento entre 1 e 500 km.')
+                setMsg('')
+                return
+              }
+              salvarEmpresa({ id: empresaFiltrada.id, raio_atendimento_km: Number(raio) })
+              setErro('')
+              setMsg(t('raio.salvo'))
+            }}
+          >
+            {t('comum.salvar')}
+          </button>
+        </div>
+      )}
 
       {(msg || erro) && (
         <p className={erro ? 'veiculo-erro' : 'veiculo-ok'}>{erro || msg}</p>
@@ -284,6 +326,27 @@ export function AdminFrotaVeiculos() {
                 onChange={(e) => setPlaca(e.target.value)}
               />
             </div>
+            <div className="veiculo-campo-largo">
+              <label className="rotulo" htmlFor="admin-vei-fixo">
+                {t('empresa.veiculos.motoristaFixo')}
+              </label>
+              <select
+                id="admin-vei-fixo"
+                className="campo"
+                value={motoristaFixoId}
+                onChange={(e) => setMotoristaFixoId(e.target.value)}
+              >
+                <option value="">{t('empresa.veiculos.semMotoristaFixo')}</option>
+                {motoristasDaEmpresa.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nome}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-sm text-[var(--color-slate)]">
+                {t('empresa.veiculos.motoristaFixoDica')}
+              </p>
+            </div>
             <div>
               <label className="rotulo" htmlFor="admin-vei-status">
                 Status
@@ -335,6 +398,9 @@ export function AdminFrotaVeiculos() {
                   {mapaCategorias.get(v.categoria_id) ?? ''} ·{' '}
                   {t('empresa.veiculos.lugares', { n: v.capacidade })}
                   {v.placa ? ` · ${v.placa}` : ''}
+                  {v.motorista_fixo_id
+                    ? ` · ${mapaMotoristas.get(v.motorista_fixo_id) ?? t('empresa.veiculos.motoristaFixo')}`
+                    : ''}
                 </p>
                 <div className="veiculo-acoes">
                   <button type="button" className="btn-secundario" onClick={() => abrirEdicao(v)}>

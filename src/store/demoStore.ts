@@ -9,6 +9,11 @@ import {
   obterComissaoDaEmpresa,
 } from '@/services/comissaoService'
 import {
+  escolherVeiculoDaCorrida,
+  motoristaLivreNoHorario,
+  veiculoLivreNoHorario,
+} from '@/services/atendimentoEmpresa'
+import {
   anexarViagemAoHistorico,
   ordenarEmpresasPorProximidade,
 } from '@/services/distribuicaoService'
@@ -1788,6 +1793,11 @@ export const useDemoStore = create<EstadoDemo>()(
           viagem.origem_lng,
           viagem.categoria_id,
           state.veiculos,
+          {
+            viagem,
+            viagens: state.viagens,
+            agendamentos: state.agendamentosVeiculo,
+          },
         )
         const hist = anexarViagemAoHistorico(historico, viagemId)
         const agora = agoraIso()
@@ -1932,6 +1942,11 @@ export const useDemoStore = create<EstadoDemo>()(
           viagem.origem_lng,
           viagem.categoria_id,
           get().veiculos,
+          {
+            viagem,
+            viagens: get().viagens,
+            agendamentos: get().agendamentosVeiculo,
+          },
         )
         let fila = ordenadas
         if (usarNuvemComoFonte()) {
@@ -2110,6 +2125,11 @@ export const useDemoStore = create<EstadoDemo>()(
             viagem.origem_lng,
             viagem.categoria_id,
             state.veiculos,
+            {
+              viagem,
+              viagens: state.viagens,
+              agendamentos: state.agendamentosVeiculo,
+            },
           )
           if (ordenadas.length === 0 || usarNuvemComoFonte()) continue
           const empresaDaVez = registrarQuedaLocal({
@@ -2689,17 +2709,37 @@ export const useDemoStore = create<EstadoDemo>()(
         )
         const repasse = calcularRepasseComissao(viagem.preco_total, percentual)
 
+        const categoriaViagem = state.categorias.find((c) => c.id === viagem.categoria_id)
+        const reserva = escolherVeiculoDaCorrida({
+          empresaId,
+          viagem,
+          veiculos: state.veiculos,
+          viagens: state.viagens,
+          agendamentos: state.agendamentosVeiculo,
+          motoristas: state.motoristas,
+          exigeShield: categoriaViagem?.slug === SLUG_SHIELD,
+        })
+        if (!reserva) {
+          throw new Error('Nenhum veículo dessa categoria está livre nesse dia e horário.')
+        }
+
         const agora = agoraIso()
+        const comMotorista = Boolean(reserva.motorista)
         const atualizada: Viagem = {
           ...viagem,
           empresa_id: empresaId,
+          veiculo_id: reserva.veiculo.id,
+          motorista_id: reserva.motorista?.id,
           comissao_percentual: repasse.comissao_percentual,
           valor_plataforma: repasse.valor_plataforma,
           valor_empresa: repasse.valor_empresa,
-          status: 'empresa_confirmada',
+          status: comMotorista ? 'motorista_atribuido' : 'empresa_confirmada',
           version: viagem.version + 1,
           updated_at: agora,
         }
+        const gravacaoAceite: Viagem = comMotorista
+          ? { ...atualizada, motorista_id: viagem.motorista_id, status: 'empresa_confirmada' }
+          : atualizada
 
         const dist =
           state.atribuicoes.find((a) => a.viagem_id === viagemId && a.empresa_id === empresaId)
@@ -2750,22 +2790,49 @@ export const useDemoStore = create<EstadoDemo>()(
           undefined,
           false,
         )
+        const historicoMotorista = comMotorista
+          ? registrarHistorico(
+              set,
+              get,
+              viagemId,
+              'empresa_confirmada',
+              'motorista_atribuido',
+              empresa?.usuario_id,
+              undefined,
+              false,
+            )
+          : null
 
         notificar(
           set,
           get,
           viagem.cliente_id,
           'Empresa confirmada',
-          `A empresa aceitou sua viagem ${viagem.codigo}.`,
+          comMotorista
+            ? `${reserva.motorista?.nome} · ${reserva.veiculo.marca} ${reserva.veiculo.modelo} na viagem ${viagem.codigo}.`
+            : `A empresa aceitou sua viagem ${viagem.codigo} com ${reserva.veiculo.marca} ${reserva.veiculo.modelo}.`,
           'status',
           viagemId,
         )
+        if (reserva.motorista?.usuario_id) {
+          notificar(
+            set,
+            get,
+            reserva.motorista.usuario_id,
+            'Nova viagem atribuída',
+            `${viagem.codigo}: ${viagem.origem} → ${viagem.destino}`,
+            'atribuicao',
+            viagemId,
+          )
+        }
         const ofertaAceita = get().atribuicoes.filter(
           (a) => a.viagem_id === viagemId && a.empresa_id === empresaId,
         )
-        void gravarViagemNuvem(atualizada).then((gravou) => {
+        void gravarViagemNuvem(gravacaoAceite).then(async (gravou) => {
+          if (gravou && comMotorista) await gravarViagemNuvem(atualizada)
           void gravarOfertasNuvem(ofertaAceita)
           if (gravou) void gravarHistoricoNuvem(historicoAceite)
+          if (gravou && historicoMotorista) void gravarHistoricoNuvem(historicoMotorista)
         })
 
         if (empresa?.stripe_account_id && import.meta.env.VITE_STRIPE_ENABLED === 'true') {
@@ -2824,15 +2891,23 @@ export const useDemoStore = create<EstadoDemo>()(
         void gravarOfertasNuvem(oferta)
         const viagemRecusada = state.viagens.find((item) => item.id === viagemId)
         if (!viagemRecusada || viagemRecusada.empresa_id) return
-        const elegiveis = state.empresas
-          .filter(
-            (empresa) =>
-              empresa.status === 'ativa' &&
-              empresa.habilitada_receber &&
-              (empresa.categorias_ids.length === 0 ||
-                empresa.categorias_ids.includes(viagemRecusada.categoria_id)),
-          )
-          .map((empresa) => empresa.id)
+        const origemOk =
+          typeof viagemRecusada.origem_lat === 'number' &&
+          typeof viagemRecusada.origem_lng === 'number'
+        const elegiveis = origemOk
+          ? ordenarEmpresasPorProximidade(
+              state.empresas,
+              viagemRecusada.origem_lat!,
+              viagemRecusada.origem_lng!,
+              viagemRecusada.categoria_id,
+              state.veiculos,
+              {
+                viagem: viagemRecusada,
+                viagens: state.viagens,
+                agendamentos: state.agendamentosVeiculo,
+              },
+            ).ordenadas.map((item) => item.empresa.id)
+          : []
         void (async () => {
           let proxima: string | null = null
           if (usarNuvemComoFonte()) {
@@ -2895,6 +2970,31 @@ export const useDemoStore = create<EstadoDemo>()(
         if (categoriaViagem?.slug === SLUG_SHIELD && !motorista.eh_categoria_shield) {
           throw new Error('Corrida Shield exige motorista da categoria Shield.')
         }
+        if (veiculo.categoria_id !== viagem.categoria_id) {
+          throw new Error('O veículo precisa ser o da categoria solicitada.')
+        }
+        if (veiculo.capacidade < viagem.passageiros) {
+          throw new Error('O veículo não comporta os passageiros desta corrida.')
+        }
+        if (
+          !veiculoLivreNoHorario({
+            veiculoId,
+            viagem,
+            viagens: state.viagens,
+            agendamentos: state.agendamentosVeiculo,
+          })
+        ) {
+          throw new Error('Este veículo já está reservado nesse dia e horário.')
+        }
+        if (
+          !motoristaLivreNoHorario({
+            motoristaId,
+            viagem,
+            viagens: state.viagens,
+          })
+        ) {
+          throw new Error('Este motorista já tem corrida nesse horário.')
+        }
 
         const agora = agoraIso()
         const atualizada: Viagem = {
@@ -2908,12 +3008,6 @@ export const useDemoStore = create<EstadoDemo>()(
 
         set({
           viagens: state.viagens.map((v) => (v.id === viagemId ? atualizada : v)),
-          motoristas: state.motoristas.map((m) =>
-            m.id === motoristaId ? { ...m, status: 'ocupado', disponivel: false } : m,
-          ),
-          veiculos: state.veiculos.map((v) =>
-            v.id === veiculoId ? { ...v, status: 'ocupado' } : v,
-          ),
         })
 
         registrarHistorico(

@@ -1,5 +1,6 @@
+import { escolherVeiculoDaCorrida, raioDaEmpresa } from '@/services/atendimentoEmpresa'
 import { calcularDistanciaKm } from '@/services/mapasService'
-import type { Empresa, HistoricoDistribuicao, Veiculo, Viagem } from '@/types'
+import type { AgendamentoVeiculo, Empresa, HistoricoDistribuicao, Veiculo, Viagem } from '@/types'
 import { gerarId, agoraIso } from '@/utils/format'
 
 const STATUS_AGUARDANDO_OFERTA = new Set(['aguardando_empresa', 'oferta_enviada', 'paid'])
@@ -21,10 +22,17 @@ export interface EmpresaComDistancia {
   distancia_km: number
 }
 
+export type ContextoDistribuicao = {
+  viagem?: Viagem
+  viagens?: Viagem[]
+  agendamentos?: AgendamentoVeiculo[]
+}
+
 export function empresaElegivel(
   empresa: Empresa,
   categoriaId: string,
   veiculos?: Veiculo[],
+  contexto?: ContextoDistribuicao,
 ): { ok: boolean; motivo?: string } {
   if (empresa.status !== 'ativa') return { ok: false, motivo: 'Empresa inativa' }
   if (!empresa.habilitada_receber) return { ok: false, motivo: 'Não habilitada a receber corridas' }
@@ -35,16 +43,26 @@ export function empresaElegivel(
     return { ok: false, motivo: 'Categoria de veículo não atendida' }
   }
   if (veiculos) {
-    const frotaAtiva = veiculos.filter(
-      (veiculo) => veiculo.empresa_id === empresa.id && veiculo.status !== 'inativo',
+    const daCategoria = veiculos.filter(
+      (veiculo) =>
+        veiculo.empresa_id === empresa.id &&
+        veiculo.status !== 'inativo' &&
+        veiculo.categoria_id === categoriaId,
     )
-    // Só exige o carro da categoria quando a empresa já tem frota no store.
-    // Sem veículos listados, vale o cadastro de categorias (evita zerar ofertas).
-    if (
-      frotaAtiva.length > 0 &&
-      !frotaAtiva.some((veiculo) => veiculo.categoria_id === categoriaId)
-    ) {
-      return { ok: false, motivo: 'Sem veículo dessa categoria na frota' }
+    if (daCategoria.length === 0) {
+      return { ok: false, motivo: 'Sem o veículo solicitado na frota' }
+    }
+    if (contexto?.viagem) {
+      const livre = escolherVeiculoDaCorrida({
+        empresaId: empresa.id,
+        viagem: contexto.viagem,
+        veiculos,
+        viagens: contexto.viagens ?? [],
+        agendamentos: contexto.agendamentos,
+      })
+      if (!livre) {
+        return { ok: false, motivo: 'Veículo indisponível nesse dia e horário' }
+      }
     }
   }
   return { ok: true }
@@ -57,37 +75,46 @@ export function ordenarEmpresasPorProximidade(
   origemLng: number,
   categoriaId: string,
   veiculos?: Veiculo[],
+  contexto?: ContextoDistribuicao,
 ): { ordenadas: EmpresaComDistancia[]; historico: HistoricoDistribuicao[]; viagemId?: string } {
   const historico: HistoricoDistribuicao[] = []
   const elegiveis: EmpresaComDistancia[] = []
 
   for (const empresa of empresas) {
-    const check = empresaElegivel(empresa, categoriaId, veiculos)
+    const temCoords =
+      typeof empresa.latitude === 'number' &&
+      typeof empresa.longitude === 'number' &&
+      Number.isFinite(empresa.latitude) &&
+      Number.isFinite(empresa.longitude)
+    const distanciaMedida = temCoords
+      ? calcularDistanciaKm(origemLat, origemLng, empresa.latitude!, empresa.longitude!)
+      : -1
+    const check = empresaElegivel(empresa, categoriaId, veiculos, contexto)
     if (!check.ok) {
       historico.push({
         id: gerarId(),
         viagem_id: '',
         empresa_id: empresa.id,
-        distancia_km:
-          typeof empresa.latitude === 'number' && typeof empresa.longitude === 'number'
-            ? calcularDistanciaKm(origemLat, origemLng, empresa.latitude, empresa.longitude)
-            : -1,
+        distancia_km: distanciaMedida,
         resultado: 'indisponivel',
         motivo: check.motivo,
         created_at: agoraIso(),
       })
       continue
     }
-
-    const temCoords =
-      typeof empresa.latitude === 'number' &&
-      typeof empresa.longitude === 'number' &&
-      Number.isFinite(empresa.latitude) &&
-      Number.isFinite(empresa.longitude)
-    const distancia_km = temCoords
-      ? calcularDistanciaKm(origemLat, origemLng, empresa.latitude!, empresa.longitude!)
-      : 9999
-    elegiveis.push({ empresa, distancia_km })
+    if (!temCoords || distanciaMedida > raioDaEmpresa(empresa)) {
+      historico.push({
+        id: gerarId(),
+        viagem_id: '',
+        empresa_id: empresa.id,
+        distancia_km: distanciaMedida,
+        resultado: 'indisponivel',
+        motivo: temCoords ? 'Fora do raio de atendimento' : 'Sem endereço-base para medir o raio',
+        created_at: agoraIso(),
+      })
+      continue
+    }
+    elegiveis.push({ empresa, distancia_km: distanciaMedida })
   }
 
   elegiveis.sort((a, b) => a.distancia_km - b.distancia_km)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { IDS, completarCatalogo, criarDadosIniciais } from '@/data/seed'
 import { calcularDistanciaKm, interpretarFeatureMapbox } from '@/services/mapasService'
+import { escolherVeiculoDaCorrida } from '@/services/atendimentoEmpresa'
 import {
   empresaElegivel,
   ordenarEmpresasPorProximidade,
@@ -306,13 +307,122 @@ describe('distribuicao por proximidade', () => {
     expect(ordenadas.map((item) => item.empresa.id)).toEqual(['van'])
   })
 
-  it('empresa sem coords continua elegível (distância alta)', () => {
+  it('empresa sem endereço-base fica fora do raio', () => {
     const e = empresaBase({ id: 'x', latitude: 1, longitude: 1 })
     delete (e as { latitude?: number }).latitude
     expect(empresaElegivel(e, 'cat1').ok).toBe(true)
-    const { ordenadas } = ordenarEmpresasPorProximidade([e], origemLat, origemLng, 'cat1')
-    expect(ordenadas).toHaveLength(1)
-    expect(ordenadas[0].distancia_km).toBe(9999)
+    const { ordenadas, historico } = ordenarEmpresasPorProximidade([e], origemLat, origemLng, 'cat1')
+    expect(ordenadas).toHaveLength(0)
+    expect(historico.some((item) => item.motivo === 'Sem endereço-base para medir o raio')).toBe(true)
+  })
+
+  it('não oferece corrida fora do raio escolhido pela empresa', () => {
+    const longe = empresaBase({
+      id: 'ny',
+      latitude: 40.7128,
+      longitude: -74.006,
+      raio_atendimento_km: 40,
+    })
+    const { ordenadas } = ordenarEmpresasPorProximidade([longe], origemLat, origemLng, 'cat1')
+    expect(ordenadas).toHaveLength(0)
+  })
+
+  it('exige o veículo da categoria mesmo com a frota vazia', () => {
+    const empresa = empresaBase({
+      id: 'sem-carro',
+      latitude: 33.95,
+      longitude: -118.4,
+      categorias_ids: ['van'],
+    })
+    const { ordenadas } = ordenarEmpresasPorProximidade(
+      [empresa],
+      origemLat,
+      origemLng,
+      'van',
+      [],
+    )
+    expect(ordenadas).toHaveLength(0)
+  })
+
+  it('reserva o veículo livre e o motorista fixo quando o horário não conflita', () => {
+    const viagem = {
+      id: 'nova',
+      codigo: 'JEM-1',
+      cliente_id: 'c',
+      categoria_id: 'cat1',
+      modalidade: 'one_way' as const,
+      origem: 'A',
+      destino: 'B',
+      data_viagem: '2026-12-01',
+      horario: '10:00',
+      passageiros: 2,
+      preco_base: 1,
+      taxas: 0,
+      preco_total: 1,
+      comissao_percentual: 10,
+      valor_plataforma: 0,
+      valor_empresa: 1,
+      status: 'aguardando_empresa' as const,
+      payment_status: 'paid' as const,
+      version: 1,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+    const veiculo = {
+      id: 'carro',
+      empresa_id: 'e1',
+      marca: 'Ford',
+      modelo: 'Expedition',
+      ano: 2024,
+      categoria_id: 'cat1',
+      capacidade: 6,
+      ar_condicionado: true,
+      bagageiro: true,
+      fotos: [],
+      motorista_fixo_id: 'mot',
+      status: 'disponivel' as const,
+      created_at: viagem.created_at,
+      updated_at: viagem.updated_at,
+    }
+    const motorista = {
+      id: 'mot',
+      empresa_id: 'e1',
+      nome: 'Ana',
+      telefone: '1',
+      cnh: '1',
+      categoria_cnh: 'B',
+      experiencia_anos: 3,
+      status: 'disponivel' as const,
+      disponivel: true,
+      avaliacao_media: 5,
+      created_at: viagem.created_at,
+      updated_at: viagem.updated_at,
+    }
+    const ocupada = {
+      ...viagem,
+      id: 'outra',
+      veiculo_id: 'carro',
+      horario: '10:30',
+      status: 'motorista_atribuido' as const,
+    }
+    expect(
+      escolherVeiculoDaCorrida({
+        empresaId: 'e1',
+        viagem,
+        veiculos: [veiculo],
+        viagens: [],
+        motoristas: [motorista],
+      })?.motorista?.id,
+    ).toBe('mot')
+    expect(
+      escolherVeiculoDaCorrida({
+        empresaId: 'e1',
+        viagem,
+        veiculos: [veiculo],
+        viagens: [ocupada],
+        motoristas: [motorista],
+      }),
+    ).toBeNull()
   })
 })
 
