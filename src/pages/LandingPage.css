@@ -10,6 +10,8 @@
   color: var(--ink);
   font-family: 'DM Sans', sans-serif;
   min-height: 100vh;
+  padding-top: var(--folga-status, env(safe-area-inset-top, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .jemani-landing :where(h1, h2, h3, p, ul) { margin: 0; }
