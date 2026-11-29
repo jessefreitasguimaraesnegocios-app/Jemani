@@ -2,7 +2,7 @@
 
 Auditoria feita no código e no histórico de migrations já aplicadas. A consulta ao vivo do banco nesta sessão foi recusada pelo Management API (`403`, conta sem privilégio nesse endpoint). Os números abaixo vêm do código que o app executa e da migration do aceite automático, não de um extrato novo do painel de logs.
 
-O app desta auditoria foi publicado com o APK 1.0.140. A migration do cron foi autorizada e tentada no projeto Jemani Company, mas o endpoint de SQL do Management API respondeu 403 para a conta que está salva no CLI. O aceite automático no banco segue no agendamento de 10 segundos até essa conta conseguir rodar o arquivo.
+O app desta auditoria foi publicado com o APK 1.0.140. A migration do cron entrou no projeto Jemani Company: o job `jemani-auto-accept` (id 3) está em `30 seconds` e só chama a função pesada quando há empresa ligada e corrida paga sem empresa.
 
 ## O que o painel mostra
 
@@ -36,13 +36,13 @@ O catálogo quase não muda. Ele estava no mesmo relógio das corridas.
 
 O JWT continua sendo conferido no servidor. A diferença é que uma confirmação vale 75 segundos e o lote paralelo da mesma aba usa essa mesma confirmação. Login, troca de conta e saída limpam esse cache. Outra aba continua com a própria sessão.
 
-### 3. O aceite automático no Postgres roda a cada 10 segundos
+### 3. O aceite automático no Postgres rodava a cada 10 segundos
 
 A migration `20261121025557_aceites_automaticos.sql` agenda `jemani-auto-accept` com `10 seconds`. São **8.640 execuções por dia**, com ou sem corrida e com ou sem usuário na tela. Cada execução vira linha no log do Postgres. Se alguma empresa está com o aceite ligado, a função pesada roda mesmo quando não há corrida paga esperando empresa.
 
 Isso não aparece como “usuário ativo”. É o que mais explica log alto com o app fechado.
 
-A função em si já foi mantida. Ela continua reservando o veículo, escolhendo o motorista fixo quando ele está livre e respeitando raio, cota e RLS. A agenda nova está no arquivo de migration e ainda não entrou no banco por causa do 403.
+A função em si foi mantida. Ela continua reservando o veículo, escolhendo o motorista fixo quando ele está livre e respeitando raio, cota e RLS. A agenda nova já está no banco.
 
 ### 4. Outros repetidores, menores
 
@@ -79,11 +79,11 @@ Listas passaram a pedir só as colunas usadas, com teto no que a tela precisa: 8
 
 A RPC `empresas_marketplace` deixa de rodar quando o select de `companies` já trouxe mais de uma empresa. Cliente e empresa com uma linha, ou falha no select, continuam usando a RPC.
 
-## Migration autorizada, bloqueada no acesso
+## Migration aplicada
 
 Arquivo: `supabase/migrations/20261129123000_cron_aceite_menos_log.sql`
 
-Na hora de aplicar, o CLI 2.117 e o 3.4.0 apontaram para o projeto vinculado e a API devolveu 403: a conta salva não tem privilégio nesse endpoint. Nada do cron foi alterado no remoto. Não usei `db push`.
+Aplicada no projeto Jemani Company. Conferido em `cron.job`: job 3, nome `jemani-auto-accept`, agenda `30 seconds`. A versão `20261129123000` ficou registrada no histórico do Supabase. Não houve `db push`.
 
 - tira o agendamento de 10 segundos
 - agenda de novo em **30 segundos**
@@ -135,7 +135,7 @@ Conta para **uma aba visível**. O Realtime continua; o que cai é a repetição
 | --- | --- | --- | --- |
 | Requisições da sincronização | ~2.160 por hora | ~400 por hora (cerca de 80% a menos) | igual |
 | `auth.getUser` | ~430 por hora | ~48 por hora | igual |
-| Execuções do aceite no banco | 8.640 por dia, função pesada se houver empresa ligada | igual, até aplicar o SQL | 2.880 por dia, e a função pesada só quando há corrida na fila |
+| Execuções do aceite no banco | 8.640 por dia, função pesada se houver empresa ligada | — | 2.880 por dia, e a função pesada só quando há corrida na fila |
 
 Se a maior parte dos 0,80 GB veio das abas abertas, a ingestão de log desse uso tende a cair para algo em torno de **0,15 a 0,30 GB** no mesmo ritmo de painel aberto. Se uma fatia grande for o cron de 10 segundos, o app sozinho não zera isso: o SQL acima é o que corta essa fatia, em geral para menos de um terço, e menos ainda nos dias sem corrida na fila.
 
@@ -147,4 +147,4 @@ A cota de consulta de registros (4,06 GB de 100 GB) não é o problema agora.
 
 O teto atual é log, não disco e não quantidade de usuários. Com o app novo publicado e o cron ajustado, o mesmo plano aguenta bem mais do que 12 pessoas **desde que o painel não fique o dia inteiro reconsultando o banco**. O que ainda pesa, quando houver corrida de verdade, é o GPS a cada 20 segundos e o Realtime da viagem — isso é o acompanhamento ao vivo e deve continuar.
 
-O que ainda falta no servidor é entrar com a conta dona do projeto Jemani e aplicar somente `20261129123000_cron_aceite_menos_log.sql`. O app e o APK 1.0.140 já seguem no repositório.
+App, APK 1.0.140 e o cron de 30 segundos já estão no ar. O próximo ganho de log aparece no ciclo de cobrança do Supabase, conforme as abas deixarem de consultar a cada 25 segundos.
