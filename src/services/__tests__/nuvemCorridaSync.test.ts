@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   COLUNAS_OFERTA,
   COLUNAS_VIAGEM,
+  INTERVALO_CATALOGO_NUVEM_MS,
+  INTERVALO_OPERACAO_NUVEM_MS,
   INTERVALO_SEGURANCA_NUVEM_MS,
   linhaOfertaUsavel,
   linhaViagemUsavel,
@@ -9,9 +11,11 @@ import {
 } from '@/services/nuvemCorrida'
 
 describe('sincronização de corridas', () => {
-  it('usa poll de segurança entre 20 e 30 segundos', () => {
-    expect(INTERVALO_SEGURANCA_NUVEM_MS).toBeGreaterThanOrEqual(20_000)
-    expect(INTERVALO_SEGURANCA_NUVEM_MS).toBeLessThanOrEqual(30_000)
+  it('separa o poll de corridas do catálogo e da operação', () => {
+    expect(INTERVALO_SEGURANCA_NUVEM_MS).toBe(60_000)
+    expect(INTERVALO_OPERACAO_NUVEM_MS).toBe(180_000)
+    expect(INTERVALO_CATALOGO_NUVEM_MS).toBe(600_000)
+    expect(INTERVALO_CATALOGO_NUVEM_MS).toBeGreaterThan(INTERVALO_OPERACAO_NUVEM_MS)
   })
 
   it('lista colunas explícitas em vez de select genérico vazio', () => {

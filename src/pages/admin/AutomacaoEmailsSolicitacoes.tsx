@@ -66,7 +66,7 @@ export function AutomacaoEmailsSolicitacoes({ empresas }: { empresas: Empresa[] 
     if (!aberto) return () => {
       ativo = false
     }
-    const intervalo = window.setInterval(() => void atualizar(), 15_000)
+    const intervalo = window.setInterval(() => void atualizar(), 60_000)
     return () => {
       ativo = false
       window.clearInterval(intervalo)

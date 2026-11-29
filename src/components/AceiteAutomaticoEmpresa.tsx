@@ -42,18 +42,23 @@ function useRegraAceite(empresaId: string) {
     }
 
     void carregar()
+    let ultimoFoco = Date.now()
     const canal = cliente.channel(`aceite-automatico:${empresaId}`)
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'company_auto_accept_settings',
         filter: `empresa_id=eq.${empresaId}`,
       }, () => void carregar())
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') void carregar()
-      })
-    window.addEventListener('focus', carregar)
+      .subscribe()
+    function aoFocar() {
+      const agora = Date.now()
+      if (agora - ultimoFoco < 60_000) return
+      ultimoFoco = agora
+      void carregar()
+    }
+    window.addEventListener('focus', aoFocar)
     return () => {
       ativo = false
-      window.removeEventListener('focus', carregar)
+      window.removeEventListener('focus', aoFocar)
       void cliente.removeChannel(canal)
     }
   }, [empresaId])

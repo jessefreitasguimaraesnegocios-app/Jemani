@@ -226,6 +226,8 @@ async function montarContaDoUsuario(userId: string) {
 export async function entrarContaNuvem(email: string, senha: string) {
   const db = cliente()
   if (!db || !email || !senha) return null
+  const { invalidarCacheSessaoAuth } = await import('@/services/sessaoAuth')
+  invalidarCacheSessaoAuth()
   const { data, error } = await db.auth.signInWithPassword({
     email: email.trim().toLowerCase(),
     password: senha,
@@ -254,6 +256,8 @@ export async function carregarContaSessaoAtual() {
 export async function sairNuvem() {
   const db = cliente()
   if (!db) return
+  const { invalidarCacheSessaoAuth } = await import('@/services/sessaoAuth')
+  invalidarCacheSessaoAuth()
   // Só esta aba: não revoga sessões de outras abas/dispositivos do mesmo usuário.
   await db.auth.signOut({ scope: 'local' })
 }
@@ -588,8 +592,12 @@ export async function gravarOfertasNuvem(ofertas: AtribuicaoViagem[]) {
   if (error) console.warn('Falha ao gravar ofertas na nuvem', error.message)
 }
 
-/** Poll de segurança quando Realtime está ativo (20–30s). */
-export const INTERVALO_SEGURANCA_NUVEM_MS = 25_000
+/** Rede de segurança do Realtime: corridas e ofertas. */
+export const INTERVALO_SEGURANCA_NUVEM_MS = 60_000
+/** Chat, turnos, agenda, extensões e avaliações — o Realtime cobre o intervalo. */
+export const INTERVALO_OPERACAO_NUVEM_MS = 180_000
+/** Catálogo, preços e empresas mudam pouco. */
+export const INTERVALO_CATALOGO_NUVEM_MS = 600_000
 
 /** Colunas usadas pelo app — evita select('*') genérico. */
 export const COLUNAS_VIAGEM =

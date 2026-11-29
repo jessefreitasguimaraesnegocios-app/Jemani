@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import type { PluginListenerHandle } from '@capacitor/core'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuth } from '@/contexts/AuthContext'
+import { supabase } from '@/lib/supabase'
 import { usarNuvemComoFonte } from '@/lib/nuvemAtiva'
 import { ofertaLocalPodeSubir } from '@/services/filtroGravacaoNuvem'
 import { nuvemEstaAtrasada } from '@/services/fundirViagemNuvem'
@@ -14,6 +15,8 @@ import {
   gravarOfertasNuvem,
   gravarViagemNuvem,
   gravarViagensNuvem,
+  INTERVALO_CATALOGO_NUVEM_MS,
+  INTERVALO_OPERACAO_NUVEM_MS,
   INTERVALO_SEGURANCA_NUVEM_MS,
   listarOfertasNuvem,
   listarViagensNuvem,
@@ -69,6 +72,9 @@ export function SincronizarNuvem() {
   const ativoRef = useRef(true)
   const puxandoRef = useRef(false)
   const ultimaViagemSyncRef = useRef<string | null>(null)
+  const ultimoCatalogoRef = useRef(0)
+  const ultimaOperacaoRef = useRef(0)
+  const viagemRecebidaEm = useRef(new Map<string, number>())
 
   useEffect(() => {
     if (!usuario) return
@@ -191,7 +197,15 @@ export function SincronizarNuvem() {
           !opcoes.completo && ultimaViagemSyncRef.current
             ? ultimaViagemSyncRef.current
             : undefined
-        const puxarChat = sessao.tipo === 'motorista' || sessao.tipo === 'empresa'
+        const agoraMs = Date.now()
+        const pedirCatalogo =
+          Boolean(opcoes.comCatalogo) ||
+          agoraMs - ultimoCatalogoRef.current >= INTERVALO_CATALOGO_NUVEM_MS
+        const pedirOperacao =
+          Boolean(opcoes.completo) ||
+          agoraMs - ultimaOperacaoRef.current >= INTERVALO_OPERACAO_NUVEM_MS
+        const puxarChat =
+          sessao.tipo === 'motorista' || sessao.tipo === 'empresa' || (pedirOperacao && sessao.tipo === 'admin')
         const [
           viagensAgora,
           ofertasAgora,
@@ -206,10 +220,10 @@ export function SincronizarNuvem() {
           // Ofertas: lista completa (tabela pequena via RLS); evita perder mudança de status.
           listarOfertasNuvem(),
           puxarChat ? listarMensagensNuvem() : Promise.resolve([]),
-          listarTurnosNuvem(),
-          listarAgendamentosNuvem(),
-          listarExtensoesNuvem(),
-          listarAvaliacoesNuvem(),
+          pedirOperacao ? listarTurnosNuvem() : Promise.resolve([]),
+          pedirOperacao ? listarAgendamentosNuvem() : Promise.resolve([]),
+          pedirOperacao ? listarExtensoesNuvem() : Promise.resolve([]),
+          pedirOperacao ? listarAvaliacoesNuvem() : Promise.resolve([]),
           listarNotificacoesNuvem(),
         ])
         if (!ativoRef.current) return
@@ -243,12 +257,13 @@ export function SincronizarNuvem() {
         if (viagensAgora != null) {
           ultimaViagemSyncRef.current = new Date(Date.now() - 2000).toISOString()
         }
-        // Preços/configs da plataforma: sempre puxar no ciclo (PC e celular precisam da mesma fonte).
-        if (opcoes.comCatalogo || opcoes.comPerfis) {
+        if (pedirOperacao) ultimaOperacaoRef.current = Date.now()
+        if (pedirCatalogo) {
           await puxarCatalogoPlataforma()
+          ultimoCatalogoRef.current = Date.now()
           if (!ativoRef.current) return
         }
-        if (opcoes.comPerfis && viagensAgora != null) {
+        if ((opcoes.comPerfis || pedirCatalogo) && viagensAgora != null) {
           await puxarPerfisEFotos(viagensAgora)
         }
       } finally {
@@ -318,6 +333,8 @@ export function SincronizarNuvem() {
       for (const av of avaliacoes) store().aplicarAvaliacaoNuvem(av)
       store().aplicarVeiculosNuvem(frota)
       await puxarCatalogoPlataforma()
+      ultimoCatalogoRef.current = Date.now()
+      ultimaOperacaoRef.current = Date.now()
       if (!ativoRef.current) return
       store().limparDuplicatasNuvem()
       store().limparNotificacoesExpiradas(sessao.id)
@@ -413,7 +430,10 @@ export function SincronizarNuvem() {
 
       if (!ativoRef.current) return
       canalCorrida = assinarNuvem(
-        (viagem) => store().aplicarViagemNuvem(viagem, false),
+        (viagem) => {
+          viagemRecebidaEm.current.set(viagem.id, Date.now())
+          store().aplicarViagemNuvem(viagem, false)
+        },
         (oferta) => store().aplicarOfertaNuvem(oferta, false),
         sessao.id,
       )
@@ -424,14 +444,18 @@ export function SincronizarNuvem() {
         (id) => store().removerAgendamentoNuvem(id),
         (item) => {
           store().aplicarHistoricoNuvem(item)
+          const recente = viagemRecebidaEm.current.get(item.viagem_id) ?? 0
+          if (Date.now() - recente < 4000) return
           void buscarViagemNuvem(item.viagem_id).then((viagem) => {
-            if (ativoRef.current && viagem) store().aplicarViagemNuvem(viagem, false)
+            if (!ativoRef.current || !viagem) return
+            viagemRecebidaEm.current.set(viagem.id, Date.now())
+            store().aplicarViagemNuvem(viagem, false)
           })
         },
       )
       canalNotificacoes = assinarNotificacoesNuvem((alerta) => {
         if (alerta.usuario_id === sessao.id) store().aplicarNotificacaoNuvem(alerta)
-      })
+      }, sessao.id)
       canalExtensoes = assinarExtensoesNuvem((ext) => {
         store().aplicarExtensaoNuvem(ext)
         if (ext.status === 'pago') {
@@ -458,7 +482,7 @@ export function SincronizarNuvem() {
         })
       }
       relogio = window.setInterval(() => {
-        void puxarCorridasAoVivo({ completo: false, comCatalogo: true })
+        void puxarCorridasAoVivo()
       }, INTERVALO_SEGURANCA_NUVEM_MS)
 
       // Em modo nuvem, o Supabase é a fonte — não reenvia resíduos locais/seed.
@@ -524,11 +548,16 @@ export function SincronizarNuvem() {
       window.clearInterval(relogio)
       if (aoVoltar) document.removeEventListener('visibilitychange', aoVoltar)
       void listenerApp?.remove()
-      void canalCorrida?.unsubscribe()
-      void canalOperacao?.unsubscribe()
-      void canalNotificacoes?.unsubscribe()
-      void canalExtensoes?.unsubscribe()
-      void canalAvaliacoes?.unsubscribe()
+      const soltar = (canal: RealtimeChannel | null) => {
+        if (!canal) return
+        if (supabase) void supabase.removeChannel(canal)
+        else void canal.unsubscribe()
+      }
+      soltar(canalCorrida)
+      soltar(canalOperacao)
+      soltar(canalNotificacoes)
+      soltar(canalExtensoes)
+      soltar(canalAvaliacoes)
     }
   }, [usuario?.id, usuario?.email])
 

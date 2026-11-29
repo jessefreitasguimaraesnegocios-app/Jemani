@@ -64,14 +64,17 @@ function paraLinha(item: ExtensaoViagem) {
   }
 }
 
+const COLUNAS_EXTENSAO =
+  'id,viagem_id,minutos,preco_adicional,valor_plataforma,valor_empresa,payment_id,status,idempotency_key,fim_anterior,fim_novo,solicitado_por,motivo_recusa,created_at,confirmed_at'
+
 export async function listarExtensoesNuvem(): Promise<ExtensaoViagem[]> {
   const db = banco()
   if (!db) return []
   const { data, error } = await db
     .from('trip_extensions')
-    .select('*')
+    .select(COLUNAS_EXTENSAO)
     .order('created_at', { ascending: false })
-    .limit(300)
+    .limit(80)
   if (error || !data) {
     if (error) console.warn('Falha ao listar extensões', error.message)
     return []

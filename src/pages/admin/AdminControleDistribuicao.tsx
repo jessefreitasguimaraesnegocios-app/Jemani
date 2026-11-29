@@ -97,12 +97,10 @@ export function AdminControleDistribuicao() {
     void carregar()
     const relogio = window.setInterval(() => {
       if (document.visibilityState === 'visible') void carregar()
-    }, 20000)
-    window.addEventListener('focus', carregar)
+    }, 60_000)
     return () => {
       ativo = false
       window.clearInterval(relogio)
-      window.removeEventListener('focus', carregar)
     }
   }, [nuvem, t])
 

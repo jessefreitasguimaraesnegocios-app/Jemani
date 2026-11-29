@@ -43,14 +43,17 @@ function paraLinha(item: Notificacao) {
   }
 }
 
+const COLUNAS_NOTIFICACAO =
+  'id,usuario_id,titulo,mensagem,tipo,lida,referencia_id,created_at'
+
 export async function listarNotificacoesNuvem() {
   const db = banco()
   if (!db) return []
   const { data, error } = await db
     .from('notifications')
-    .select('*')
+    .select(COLUNAS_NOTIFICACAO)
     .order('created_at', { ascending: false })
-    .limit(200)
+    .limit(80)
   if (error || !data) return []
   return (data as LinhaNotificacao[]).map(daLinha)
 }
@@ -117,19 +120,21 @@ export async function apagarNotificacoesNuvem(ids: string[]) {
   if (error) console.warn('Falha ao apagar notificações na nuvem', error.message)
 }
 
-export function assinarNotificacoesNuvem(aoMudar: (item: Notificacao) => void) {
+export function assinarNotificacoesNuvem(
+  aoMudar: (item: Notificacao) => void,
+  usuarioId?: string,
+) {
   const db = banco()
   if (!db) return null
+  const filtro = usuarioId
+    ? { event: '*' as const, schema: 'public', table: 'notifications', filter: `usuario_id=eq.${usuarioId}` }
+    : { event: '*' as const, schema: 'public', table: 'notifications' }
   const canal: RealtimeChannel = db
-    .channel('notificacoes-jemani')
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'notifications' },
-      (payload) => {
-        const linha = payload.new as LinhaNotificacao
-        if (linha?.id) aoMudar(daLinha(linha))
-      },
-    )
+    .channel(usuarioId ? `notificacoes-jemani-${usuarioId}` : 'notificacoes-jemani')
+    .on('postgres_changes', filtro, (payload) => {
+      const linha = payload.new as LinhaNotificacao
+      if (linha?.id) aoMudar(daLinha(linha))
+    })
     .subscribe()
   return canal
 }

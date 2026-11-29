@@ -49,14 +49,17 @@ function paraLinha(item: Avaliacao) {
   }
 }
 
+const COLUNAS_AVALIACAO =
+  'id,viagem_id,cliente_id,empresa_id,motorista_id,nota_empresa,nota_motorista,nota_servico,comentario,created_at'
+
 export async function listarAvaliacoesNuvem(): Promise<Avaliacao[]> {
   const db = banco()
   if (!db) return []
   const { data, error } = await db
     .from('reviews')
-    .select('*')
+    .select(COLUNAS_AVALIACAO)
     .order('created_at', { ascending: false })
-    .limit(300)
+    .limit(80)
   if (error || !data) {
     if (error) console.warn('Falha ao listar avaliações', error.message)
     return []

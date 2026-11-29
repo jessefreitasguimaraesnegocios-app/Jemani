@@ -128,10 +128,16 @@ export async function gravarMensagemNuvem(mensagem: MensagemEmpresa) {
   await gravarMensagensNuvem([mensagem])
 }
 
+const COLUNAS_MENSAGEM = 'id,empresa_id,motorista_id,autor,texto,created_at'
+
 export async function listarMensagensNuvem() {
   const db = banco()
   if (!db) return []
-  const { data, error } = await db.from('mensagens_empresa').select('*')
+  const { data, error } = await db
+    .from('mensagens_empresa')
+    .select(COLUNAS_MENSAGEM)
+    .order('created_at', { ascending: false })
+    .limit(200)
   if (error || !data) return []
   return (data as LinhaMensagem[]).map(mensagemDaLinha)
 }
@@ -162,10 +168,13 @@ export async function gravarTurnoNuvem(turno: TurnoMotorista) {
   await gravarTurnosNuvem([turno])
 }
 
+const COLUNAS_TURNO =
+  'id,motorista_id,empresa_id,veiculo_id,inicio,fim,online,latitude,longitude'
+
 export async function listarTurnosNuvem() {
   const db = banco()
   if (!db) return []
-  const { data, error } = await db.from('turnos_motorista').select('*')
+  const { data, error } = await db.from('turnos_motorista').select(COLUNAS_TURNO).limit(200)
   if (error || !data) return []
   return (data as LinhaTurno[]).map(turnoDaLinha)
 }
@@ -202,10 +211,17 @@ export async function apagarAgendamentoNuvem(id: string) {
   if (error) console.warn('Falha ao apagar agendamento na nuvem', error.message)
 }
 
+const COLUNAS_AGENDAMENTO =
+  'id,veiculo_id,empresa_id,motorista_id,tipo,data,horario,observacao,created_at'
+
 export async function listarAgendamentosNuvem() {
   const db = banco()
   if (!db) return []
-  const { data, error } = await db.from('agendamentos_veiculo').select('*')
+  const { data, error } = await db
+    .from('agendamentos_veiculo')
+    .select(COLUNAS_AGENDAMENTO)
+    .order('created_at', { ascending: false })
+    .limit(200)
   if (error || !data) return []
   return (data as LinhaAgendamento[]).map(agendamentoDaLinha)
 }
@@ -244,10 +260,17 @@ export async function gravarHistoricoNuvem(item: HistoricoStatus) {
   await gravarHistoricosNuvem([item])
 }
 
+const COLUNAS_HISTORICO =
+  'id,viagem_id,status_anterior,status_novo,usuario_id,observacao,created_at'
+
 export async function listarHistoricosNuvem() {
   const db = banco()
   if (!db) return []
-  const { data, error } = await db.from('trip_status_history').select('*')
+  const { data, error } = await db
+    .from('trip_status_history')
+    .select(COLUNAS_HISTORICO)
+    .order('created_at', { ascending: false })
+    .limit(400)
   if (error || !data) return []
   return (data as LinhaHistorico[]).map(historicoDaLinha)
 }
