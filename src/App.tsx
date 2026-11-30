@@ -46,10 +46,6 @@ const ClienteViagensPage = carregarRota(
   () => import('@/pages/cliente/ClienteViagensPage'),
   'ClienteViagensPage',
 )
-const ClienteHistoricoViagensPage = carregarRota(
-  () => import('@/pages/cliente/ClienteHistoricoViagensPage'),
-  'ClienteHistoricoViagensPage',
-)
 const ClienteViagemDetalhePage = carregarRota(
   () => import('@/pages/cliente/ClienteViagemDetalhePage'),
   'ClienteViagemDetalhePage',
@@ -197,10 +193,10 @@ export default function App() {
                     <Route index element={<ClienteInicioPage />} />
                     <Route path="reservar" element={<ReservarPage />} />
                     <Route path="viagens" element={<ClienteViagensPage />} />
-                    <Route path="historico" element={<ClienteHistoricoViagensPage />} />
+                    <Route path="historico" element={<Navigate to="/app/viagens" replace />} />
                     <Route
                       path="viagens/historico"
-                      element={<Navigate to="/app/historico" replace />}
+                      element={<Navigate to="/app/viagens" replace />}
                     />
                     <Route path="viagens/:id" element={<ClienteViagemDetalhePage />} />
                     <Route path="notificacoes" element={<ClienteNotificacoesPage />} />

@@ -155,7 +155,7 @@
   bottom: calc(0.55rem + env(safe-area-inset-bottom));
   z-index: 50;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.15rem;
   padding: 0.45rem;
   border-radius: 1.35rem;

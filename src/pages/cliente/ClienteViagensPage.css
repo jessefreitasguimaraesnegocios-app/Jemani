@@ -360,6 +360,20 @@
   padding: 0.35rem 0.9rem 0.9rem;
 }
 
+.cliente-agenda-historico-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cliente-agenda-historico-passadas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(12, 18, 34, 0.08);
+}
+
 .cliente-agenda-outras summary {
   display: flex;
   align-items: center;
@@ -573,6 +587,10 @@ html[data-tema='escuro'] .cliente-agenda-chip {
   border-color: #2f2f2f;
   color: #ffffff;
   box-shadow: none;
+}
+
+html[data-tema='escuro'] .cliente-agenda-historico-passadas {
+  border-top-color: #2f2f2f;
 }
 
 html[data-tema='escuro'] .cliente-agenda-bloco-rotulo,

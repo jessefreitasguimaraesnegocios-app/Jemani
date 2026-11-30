@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Bell, CalendarCheck, CalendarPlus, History, Home, User } from 'lucide-react'
+import { Bell, CalendarCheck, CalendarPlus, Home, User } from 'lucide-react'
 import { MenuContaTopo } from '@/components/MenuContaTopo'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
@@ -14,7 +14,6 @@ import './LayoutCliente.css'
 const links: Array<{ to: string; chave: ChaveTraducao; icon: typeof Home; end?: boolean }> = [
   { to: '/app', chave: 'nav.cliente.inicio', icon: Home, end: true },
   { to: '/app/viagens', chave: 'nav.cliente.viagens', icon: CalendarCheck, end: true },
-  { to: '/app/historico', chave: 'nav.cliente.historico', icon: History },
   { to: '/app/reservar', chave: 'nav.cliente.reservar', icon: CalendarPlus },
   { to: '/app/notificacoes', chave: 'nav.cliente.alertas', icon: Bell },
   { to: '/app/perfil', chave: 'nav.cliente.perfil', icon: User },
