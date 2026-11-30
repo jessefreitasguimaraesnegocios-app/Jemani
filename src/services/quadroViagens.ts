@@ -1,4 +1,13 @@
+import { FUSO_OPERACAO, inicioPeriodoDistribuicao } from '@/services/rodizioDistribuicao'
 import type { HistoricoDistribuicao, HistoricoStatus, StatusViagem, Viagem } from '@/types'
+
+/** Status que saem do Kanban à meia-noite (fuso da operação). */
+export const STATUS_QUADRO_DIARIO: StatusViagem[] = [
+  'viagem_finalizada',
+  'cancelada',
+  'expired',
+  'parceiro_externo',
+]
 
 export type ColunaQuadro = {
   id: string
@@ -52,6 +61,47 @@ const ORDEM_STATUS: StatusViagem[] = COLUNAS_QUADRO.flatMap((coluna) => coluna.s
 
 export function acharColunaDoStatus(status: StatusViagem): ColunaQuadro | undefined {
   return COLUNAS_QUADRO.find((coluna) => coluna.status.includes(status))
+}
+
+/** YYYY-MM-DD no fuso da operação — muda à meia-noite local da plataforma. */
+export function chaveDiaOperacao(agora = new Date(), fuso = FUSO_OPERACAO): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: fuso,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(agora)
+}
+
+function instanteEncerramentoQuadro(viagem: Viagem): number {
+  const bruto = viagem.finalizado_em || viagem.cancelado_em || viagem.updated_at || viagem.created_at
+  const ms = Date.parse(bruto)
+  return Number.isFinite(ms) ? ms : Number.NaN
+}
+
+/**
+ * Corridas ativas ficam no quadro.
+ * Concluídas / encerradas / parceiro externo só aparecem no dia em que saíram
+ * (reset às 00:00 no fuso America/Los_Angeles).
+ */
+export function corridaNoQuadroDoDia(
+  viagem: Viagem,
+  agora = new Date(),
+  fuso = FUSO_OPERACAO,
+): boolean {
+  if (!STATUS_QUADRO_DIARIO.includes(viagem.status)) return true
+  const inicioDia = inicioPeriodoDistribuicao('diario', agora, fuso).getTime()
+  const encerradaEm = instanteEncerramentoQuadro(viagem)
+  if (Number.isFinite(encerradaEm)) return encerradaEm >= inicioDia
+  return viagem.data_viagem === chaveDiaOperacao(agora, fuso)
+}
+
+export function filtrarQuadroDoDia(
+  viagens: Viagem[],
+  agora = new Date(),
+  fuso = FUSO_OPERACAO,
+): Viagem[] {
+  return viagens.filter((viagem) => corridaNoQuadroDoDia(viagem, agora, fuso))
 }
 
 export function agruparCorridasPorColuna(viagens: Viagem[]): Map<string, Viagem[]> {

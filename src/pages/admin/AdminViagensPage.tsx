@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { BadgeStatus } from '@/components/BadgeStatus'
 import { PainelDetalheViagem } from '@/components/PainelDetalheViagem'
 import { PlanilhaMensalCorridas } from '@/components/PlanilhaMensalCorridas'
+import { usarDiaQuadro } from '@/hooks/usarDiaQuadro'
 import {
   agruparCorridasPorColuna,
   agruparDistribuicoesPorViagem,
@@ -11,6 +12,7 @@ import {
   COLUNAS_QUADRO,
   contarCorridasPorStatus,
   corridaCorrespondeBusca,
+  filtrarQuadroDoDia,
 } from '@/services/quadroViagens'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import type { ChaveTraducao } from '@/i18n/mensagens'
@@ -21,6 +23,7 @@ import './AdminViagensPage.css'
 
 export function AdminViagensPage() {
   const { t, locale } = usarIdioma()
+  const diaQuadro = usarDiaQuadro()
   const [params, setParams] = useSearchParams()
   const [busca, setBusca] = useState(params.get('busca') ?? '')
   const [statusFiltro, setStatusFiltro] = useState<StatusViagem | ''>(
@@ -47,8 +50,15 @@ export function AdminViagensPage() {
     [distribuicoes],
   )
 
+  const quadroDoDia = useMemo(
+    () => filtrarQuadroDoDia(todasViagens),
+    [todasViagens, diaQuadro],
+  )
+
   const filtradas = useMemo(() => {
-    return todasViagens.filter((viagem) => {
+    // Sem busca: só o quadro do dia. Com busca: inclui histórico para achar código antigo.
+    const base = busca.trim() ? todasViagens : quadroDoDia
+    return base.filter((viagem) => {
       if (statusFiltro && viagem.status !== statusFiltro) return false
       const cliente = mapaClientes.get(viagem.cliente_id)
       const empresa = viagem.empresa_id ? mapaEmpresas.get(viagem.empresa_id) : undefined
@@ -60,10 +70,10 @@ export function AdminViagensPage() {
         empresa?.nome_comercial,
       )
     })
-  }, [todasViagens, busca, statusFiltro, mapaClientes, mapaEmpresas])
+  }, [todasViagens, quadroDoDia, busca, statusFiltro, mapaClientes, mapaEmpresas])
 
   const porColuna = useMemo(() => agruparCorridasPorColuna(filtradas), [filtradas])
-  const contagemStatus = useMemo(() => contarCorridasPorStatus(todasViagens), [todasViagens])
+  const contagemStatus = useMemo(() => contarCorridasPorStatus(quadroDoDia), [quadroDoDia])
   const colunasVisiveis = useMemo(() => {
     if (!statusFiltro) return COLUNAS_QUADRO
     const coluna = acharColunaDoStatus(statusFiltro)
@@ -112,7 +122,7 @@ export function AdminViagensPage() {
           <p className="quadro-sub">
             {t('admin.viagens.sub', {
               filtradas: filtradas.length,
-              total: todasViagens.length,
+              total: quadroDoDia.length,
             })}
           </p>
         </div>
@@ -149,7 +159,7 @@ export function AdminViagensPage() {
           onClick={() => alternarStatus('')}
         >
           {t('comum.todas')}
-          <span className="quadro-pill-qtd">{todasViagens.length}</span>
+          <span className="quadro-pill-qtd">{quadroDoDia.length}</span>
         </button>
         {contagemStatus.map((item) => (
           <button

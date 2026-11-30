@@ -4,8 +4,9 @@ import { BadgeStatus } from '@/components/BadgeStatus'
 import { ChatEmpresa } from '@/components/ChatEmpresa'
 import { MapaFrotaEmpresa } from '@/components/MapaFrotaEmpresa'
 import { useAuth } from '@/contexts/AuthContext'
+import { usarDiaQuadro } from '@/hooks/usarDiaQuadro'
 import { usarIdioma } from '@/i18n/usarIdioma'
-import { agruparCorridasPorColuna, COLUNAS_EMPRESA } from '@/services/quadroViagens'
+import { agruparCorridasPorColuna, COLUNAS_EMPRESA, filtrarQuadroDoDia } from '@/services/quadroViagens'
 import { corridaEstaNoMapa } from '@/services/posicaoCorridaAoVivo'
 import {
   inicioDoTurno,
@@ -26,6 +27,7 @@ type Props = {
 
 export function EmpresaAoVivoPage({ ativo = true }: Props) {
   const { t, locale } = usarIdioma()
+  const diaQuadro = usarDiaQuadro()
   const { usuario } = useAuth()
   const empresa = useDemoStore((s) => s.obterEmpresaDoUsuario(usuario?.id ?? ''))
   const todasViagens = useDemoStore((s) => s.viagens)
@@ -45,10 +47,11 @@ export function EmpresaAoVivoPage({ ativo = true }: Props) {
         .filter((oferta) => oferta.empresa_id === empresa?.id && oferta.status === 'oferecida')
         .map((oferta) => oferta.viagem_id),
     )
-    return todasViagens.filter(
+    const daEmpresaOuOferta = todasViagens.filter(
       (viagem) => viagem.empresa_id === empresa?.id || oferecidas.has(viagem.id),
     )
-  }, [todasViagens, atribuicoes, empresa?.id])
+    return filtrarQuadroDoDia(daEmpresaOuOferta)
+  }, [todasViagens, atribuicoes, empresa?.id, diaQuadro])
   const daEmpresa = useMemo(
     () => motoristas.filter((m) => m.empresa_id === empresa?.id),
     [motoristas, empresa?.id],

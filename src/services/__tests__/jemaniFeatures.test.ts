@@ -25,6 +25,7 @@ import {
 } from '@/services/comissaoService'
 import {
   agruparCorridasPorColuna,
+  filtrarQuadroDoDia,
   contarCorridasPorStatus,
   corridaCorrespondeBusca,
 } from '@/services/quadroViagens'
@@ -761,5 +762,33 @@ describe('quadro de viagens', () => {
       corridaCorrespondeBusca(lista[0], 'jem-1', 'Ana', 'ana@email.com', 'LA Premier'),
     ).toBe(true)
     expect(corridaCorrespondeBusca(lista[0], 'inexistente', 'Ana')).toBe(false)
+  })
+
+  it('tira concluídas e encerradas antigas do quadro após a meia-noite', () => {
+    const agora = new Date('2026-11-30T18:00:00.000Z')
+    const lista = [
+      viagemBase({
+        id: 'ativa',
+        cliente_id: 'c1',
+        status: 'oferta_enviada',
+        updated_at: '2026-11-20T10:00:00.000Z',
+      }),
+      viagemBase({
+        id: 'hoje',
+        cliente_id: 'c1',
+        status: 'viagem_finalizada',
+        finalizado_em: '2026-11-30T16:00:00.000Z',
+        updated_at: '2026-11-30T16:00:00.000Z',
+      }),
+      viagemBase({
+        id: 'ontem',
+        cliente_id: 'c1',
+        status: 'cancelada',
+        cancelado_em: '2026-11-29T20:00:00.000Z',
+        updated_at: '2026-11-29T20:00:00.000Z',
+      }),
+    ]
+    const filtradas = filtrarQuadroDoDia(lista, agora)
+    expect(filtradas.map((v) => v.id)).toEqual(['ativa', 'hoje'])
   })
 })

@@ -185,7 +185,7 @@ const pt = {
 
   'admin.viagens.titulo': 'Viagens',
   'admin.viagens.sub':
-    '{filtradas} de {total} corridas no quadro. Clique ou pesquise para abrir o detalhe.',
+    '{filtradas} de {total} corridas no quadro de hoje (concluídas e encerradas saem à meia-noite). Clique ou pesquise para abrir o detalhe.',
   'admin.viagens.busca': 'Código, cliente, empresa, origem...',
   'admin.viagens.col.pagamento': 'Pagamento',
   'admin.viagens.col.fila': 'Fila',
@@ -783,7 +783,8 @@ const pt = {
   'empresa.solicitacoes.alerta': '{n} novas solicitações',
   'empresa.aoVivo.titulo': 'Viagens',
   'empresa.aoVivo.col.aceitas': 'Aceitas',
-  'empresa.aoVivo.sub': 'Corridas da sua empresa, ao vivo.',
+  'empresa.aoVivo.sub':
+    'Corridas da sua empresa, ao vivo. Concluídas e encerradas saem do quadro à meia-noite.',
   'empresa.aoVivo.vazioMapa': 'Nenhuma corrida em rota neste momento.',
   'empresa.aoVivo.origem': 'De onde veio',
   'empresa.aoVivo.destino': 'Para onde vai',
@@ -1193,7 +1194,7 @@ const en: Record<ChaveTraducao, string> = {
 
   'admin.viagens.titulo': 'Trips',
   'admin.viagens.sub':
-    '{filtradas} of {total} trips on the board. Click or search to open details.',
+    '{filtradas} of {total} trips on today\'s board (completed and closed leave at midnight). Click or search to open details.',
   'admin.viagens.busca': 'Code, client, company, pickup...',
   'admin.viagens.col.pagamento': 'Payment',
   'admin.viagens.col.fila': 'Queue',
@@ -1786,7 +1787,8 @@ const en: Record<ChaveTraducao, string> = {
   'empresa.solicitacoes.alerta': '{n} new requests',
   'empresa.aoVivo.titulo': 'Trips',
   'empresa.aoVivo.col.aceitas': 'Accepted',
-  'empresa.aoVivo.sub': 'Live trips for your company.',
+  'empresa.aoVivo.sub':
+    'Live trips for your company. Completed and closed leave the board at midnight.',
   'empresa.aoVivo.vazioMapa': 'No trip is on the road right now.',
   'empresa.aoVivo.origem': 'Pickup',
   'empresa.aoVivo.destino': 'Drop-off',
@@ -2194,7 +2196,7 @@ const es: Record<ChaveTraducao, string> = {
 
   'admin.viagens.titulo': 'Viajes',
   'admin.viagens.sub':
-    '{filtradas} de {total} viajes en el tablero. Haga clic o busque para abrir el detalle.',
+    '{filtradas} de {total} viajes en el tablero de hoy (finalizados y cerrados salen a medianoche). Haga clic o busque para abrir el detalle.',
   'admin.viagens.busca': 'Código, cliente, empresa, origen...',
   'admin.viagens.col.pagamento': 'Pago',
   'admin.viagens.col.fila': 'Cola',
@@ -2789,7 +2791,8 @@ const es: Record<ChaveTraducao, string> = {
   'empresa.solicitacoes.alerta': '{n} nuevas solicitudes',
   'empresa.aoVivo.titulo': 'Viajes',
   'empresa.aoVivo.col.aceitas': 'Aceptadas',
-  'empresa.aoVivo.sub': 'Viajes en vivo de su empresa.',
+  'empresa.aoVivo.sub':
+    'Viajes en vivo de su empresa. Finalizados y cerrados salen del tablero a medianoche.',
   'empresa.aoVivo.vazioMapa': 'Ningún viaje está en ruta ahora.',
   'empresa.aoVivo.origem': 'Origen',
   'empresa.aoVivo.destino': 'Destino',
