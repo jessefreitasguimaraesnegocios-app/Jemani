@@ -2,7 +2,9 @@
 
 Auditoria feita no código e no histórico de migrations já aplicadas. A consulta ao vivo do banco nesta sessão foi recusada pelo Management API (`403`, conta sem privilégio nesse endpoint). Os números abaixo vêm do código que o app executa e da migration do aceite automático, não de um extrato novo do painel de logs.
 
-O app desta auditoria foi publicado com o APK 1.0.140. A migration do cron entrou no projeto Jemani Company: o job `jemani-auto-accept` (id 3) está em `30 seconds` e só chama a função pesada quando há empresa ligada e corrida paga sem empresa.
+O app desta auditoria foi publicado com o APK 1.0.140; o APK atual do repositório é **1.0.147**. A migration do cron entrou no projeto Jemani Company: o job `jemani-auto-accept` (id 3) está em `30 seconds` e só chama a função pesada quando há empresa ligada e corrida paga sem empresa.
+
+As causas abaixo descrevem o cenário **antes** da otimização. A tabela “O que mudou” e o código atual (`SincronizarNuvem`, intervalos 60 s / 3 min / 10 min) são a referência do que está em produção.
 
 ## O que o painel mostra
 

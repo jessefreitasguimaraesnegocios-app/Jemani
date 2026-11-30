@@ -2,6 +2,23 @@
 
 Registro das mudanças do Jemani.
 
+## [2026-11-30]
+
+### Adicionado
+
+- Login: Apple / Google (placeholder) + Continuar com e-mail; rodapé com Política de privacidade e Termos de uso (`/privacidade`, `/termos`).
+- Confirmação ao **Recusar** (empresa) e ao **Cancelar viagem** (cliente).
+- Kanban admin/empresa: concluídas e encerradas saem do quadro à meia-noite (fuso LA).
+
+### Alterado
+
+- Empresa: ordem Aceitar → Detalhes → Recusar nas novas solicitações.
+- Cliente: nav com **5 botões**; histórico integrado no Agendamento (ativas vs anteriores). `/app/historico` redireciona para `/app/viagens`.
+- Booking do cliente: resumo mais claro (quando, rota, serviço, equipe).
+- Reserva: escolha de horário encurtada (período → hora → minutos), sem grade do dia inteiro.
+- Rótulo admin de oferta: **E-mail enviado** (antes “Aceito pelo Resend”).
+- APK **1.0.147**.
+
 ## [2026-11-23]
 
 ### Corrigido

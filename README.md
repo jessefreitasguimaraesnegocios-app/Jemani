@@ -4,15 +4,18 @@ Marketplace de transporte executivo nos **Estados Unidos** e no **mundo** — en
 
 A plataforma capta clientes, distribui solicitações para empresas parceiras e registra a comissão.
 
-## Estado atual — 23/11/2026
+## Estado atual — 30/11/2026
 
-- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.130**.
+- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.147**.
 - **Produção web:** projeto Vercel **`jemani`** → [jemani.vercel.app](https://jemani.vercel.app) (único projeto ligado ao repo).
+- **Login:** tela com Jemani → Apple → Google → Continuar com e-mail (Apple/Google ainda placeholder) + Política de privacidade / Termos de uso.
+- **Cliente (nav):** 5 botões — Início, Agendamento, Reservar, Alertas, Perfil. Histórico fica **dentro do Agendamento** (ativas e viagens anteriores separadas).
+- **Reserva do cliente:** **3 passos** (origem/destino → data/hora → frota → pagamento na viagem). Horário em Manhã/Tarde/Noite → hora → minutos.
+- **Kanban (admin e empresa):** concluídas/encerradas saem do quadro à meia-noite (fuso LA); ativas e futuras permanecem.
 - **Sessão por aba (web):** cada aba do navegador mantém JWT e `sessaoId` próprios (`sessionStorage` + `storageKey` único). Login/logout numa aba não altera outra; F5 mantém a conta da aba. No APK nativo segue uma sessão (Preferences). Detalhes: [`docs/SEGURANCA.md`](docs/SEGURANCA.md).
 - **Segurança reserva:** preço no servidor (`criar_viagem` + trigger). “Simular pagamento” ainda ligado na web/APK de teste (desligar só quando for produção real).
-- **Desempenho:** rotas e layouts sob demanda (`React.lazy`); Mapbox e Supabase em chunks separados; auth, sync Supabase, GPS do motorista e notificações no shell.
+- **Desempenho:** rotas e layouts sob demanda (`React.lazy`); Mapbox e Supabase em chunks separados; auth, sync Supabase, GPS do motorista e notificações no shell. Sync de segurança a cada 60 s (catálogo 10 min).
 - **Descoberta pública (sem HTML da SPA):** `/robots.txt`, `/llms.txt`, `/ai-catalog.json`, `/.well-known/ai-catalog.json`.
-- **Reserva do cliente:** **3 passos** (origem/destino → data/hora → frota → pagamento na viagem).
 - **Padrão do app:** tema **escuro** e idioma **EN**.
 - **Fonte de verdade:** Supabase (corridas, ofertas, GPS, frota, turnos, mensagens, notificações, comissões).
 - **Push nativo (APK):** FCM via Capacitor; tokens em `device_push_tokens`; envio só no INSERT de `notifications`. Setup: [`docs/PUSH-NATIVO.md`](docs/PUSH-NATIVO.md).
