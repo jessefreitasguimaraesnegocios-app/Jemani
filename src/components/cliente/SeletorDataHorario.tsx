@@ -14,6 +14,8 @@ type Props = {
   dicaHorario?: string
 }
 
+type Periodo = 'manha' | 'tarde' | 'noite'
+
 const DIAS_JANELA = 21
 
 function somarDiasIso(iso: string, dias: number): string {
@@ -26,11 +28,19 @@ function somarDiasIso(iso: string, dias: number): string {
   return `${y}-${m}-${d}`
 }
 
-function periodoDoHorario(horario: string): 'manha' | 'tarde' | 'noite' {
+function periodoDoHorario(horario: string): Periodo {
   const hora = Number(horario.slice(0, 2))
   if (hora < 12) return 'manha'
   if (hora < 18) return 'tarde'
   return 'noite'
+}
+
+function horaDoSlot(horario: string): string {
+  return horario.slice(0, 2)
+}
+
+function minutoDoSlot(horario: string): string {
+  return horario.slice(3, 5)
 }
 
 export function SeletorDataHorario({
@@ -45,11 +55,12 @@ export function SeletorDataHorario({
 }: Props) {
   const { t, locale } = usarIdioma()
   const faixaRef = useRef<HTMLDivElement>(null)
-  const [listaHorariosAberta, setListaHorariosAberta] = useState(true)
-
-  useEffect(() => {
-    setListaHorariosAberta(true)
-  }, [data])
+  const [periodo, setPeriodo] = useState<Periodo>(() =>
+    horario ? periodoDoHorario(horario) : 'tarde',
+  )
+  const [horaEscolhida, setHoraEscolhida] = useState(() =>
+    horario ? horaDoSlot(horario) : '',
+  )
 
   const datas = useMemo(() => {
     const lista: string[] = []
@@ -69,7 +80,7 @@ export function SeletorDataHorario({
     [data, agora, antecedenciaHoras],
   )
 
-  const grupos = useMemo(() => {
+  const periodos = useMemo(() => {
     const manha = horarios.filter((h) => periodoDoHorario(h) === 'manha')
     const tarde = horarios.filter((h) => periodoDoHorario(h) === 'tarde')
     const noite = horarios.filter((h) => periodoDoHorario(h) === 'noite')
@@ -80,17 +91,54 @@ export function SeletorDataHorario({
     ].filter((g) => g.itens.length > 0)
   }, [horarios, t])
 
-  const gruposVisiveis = useMemo(() => {
-    if (listaHorariosAberta || !horario || !horarios.includes(horario)) return grupos
-    const periodo = periodoDoHorario(horario)
-    const rotulo =
-      periodo === 'manha'
-        ? t('reserva.periodoManha')
-        : periodo === 'tarde'
-          ? t('reserva.periodoTarde')
-          : t('reserva.periodoNoite')
-    return [{ id: periodo, rotulo, itens: [horario] }]
-  }, [grupos, listaHorariosAberta, horario, horarios, t])
+  const slotsDoPeriodo = useMemo(
+    () => periodos.find((item) => item.id === periodo)?.itens ?? periodos[0]?.itens ?? [],
+    [periodos, periodo],
+  )
+
+  const horasDoPeriodo = useMemo(() => {
+    const vistas = new Set<string>()
+    const lista: string[] = []
+    for (const slot of slotsDoPeriodo) {
+      const hora = horaDoSlot(slot)
+      if (vistas.has(hora)) continue
+      vistas.add(hora)
+      lista.push(hora)
+    }
+    return lista
+  }, [slotsDoPeriodo])
+
+  const minutosDaHora = useMemo(() => {
+    if (!horaEscolhida) return []
+    return slotsDoPeriodo
+      .filter((slot) => horaDoSlot(slot) === horaEscolhida)
+      .map(minutoDoSlot)
+  }, [slotsDoPeriodo, horaEscolhida])
+
+  useEffect(() => {
+    if (periodos.length === 0) {
+      setHoraEscolhida('')
+      return
+    }
+
+    const periodoPreferido =
+      (horario && periodos.find((item) => item.id === periodoDoHorario(horario))?.id) ||
+      (periodos.some((item) => item.id === periodo) ? periodo : periodos[0].id)
+
+    if (periodoPreferido !== periodo) setPeriodo(periodoPreferido)
+
+    const slots = periodos.find((item) => item.id === periodoPreferido)?.itens ?? []
+    if (slots.length === 0) return
+
+    if (horario && slots.includes(horario)) {
+      setHoraEscolhida(horaDoSlot(horario))
+      return
+    }
+
+    const primeiro = slots[0]
+    setHoraEscolhida(horaDoSlot(primeiro))
+    if (primeiro !== horario) aoMudarHorario(primeiro)
+  }, [data, horarios])
 
   useEffect(() => {
     const faixa = faixaRef.current
@@ -100,13 +148,26 @@ export function SeletorDataHorario({
     ativo.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }, [data, datas])
 
-  function escolherHorario(proximo: string) {
-    if (proximo === horario && !listaHorariosAberta) {
-      setListaHorariosAberta(true)
-      return
-    }
-    aoMudarHorario(proximo)
-    setListaHorariosAberta(false)
+  function escolherPeriodo(proximo: Periodo) {
+    setPeriodo(proximo)
+    const slots = periodos.find((item) => item.id === proximo)?.itens ?? []
+    if (slots.length === 0) return
+    const hora = horaDoSlot(slots[0])
+    setHoraEscolhida(hora)
+    aoMudarHorario(slots[0])
+  }
+
+  function escolherHora(hora: string) {
+    setHoraEscolhida(hora)
+    const slots = slotsDoPeriodo.filter((slot) => horaDoSlot(slot) === hora)
+    if (slots.length === 0) return
+    const mesmoMinuto = slots.find((slot) => minutoDoSlot(slot) === minutoDoSlot(horario))
+    aoMudarHorario(mesmoMinuto ?? slots[0])
+  }
+
+  function escolherMinuto(minuto: string) {
+    if (!horaEscolhida) return
+    aoMudarHorario(`${horaEscolhida}:${minuto}`)
   }
 
   function rotuloDia(iso: string) {
@@ -118,6 +179,8 @@ export function SeletorDataHorario({
       mes: dataLocal.toLocaleDateString(locale, { month: 'short' }).replace('.', ''),
     }
   }
+
+  const minutoAtivo = horario ? minutoDoSlot(horario) : ''
 
   return (
     <div className="seletor-agenda">
@@ -174,39 +237,76 @@ export function SeletorDataHorario({
         {horarios.length === 0 ? (
           <p className="seletor-agenda-vazio">{t('reserva.semHorarios')}</p>
         ) : (
-          <div
-            className={`seletor-agenda-periodos ${
-              !listaHorariosAberta ? 'seletor-agenda-periodos--recolhido' : ''
-            }`}
-          >
-            {gruposVisiveis.map((grupo) => (
-              <div key={grupo.id} className="seletor-agenda-periodo">
-                <p className="seletor-agenda-periodo-titulo">{grupo.rotulo}</p>
-                <div
-                  className={`seletor-agenda-horas ${
-                    !listaHorariosAberta ? 'seletor-agenda-horas--recolhido' : ''
+          <div className="seletor-agenda-escolha">
+            <div
+              className="seletor-agenda-periodos-tabs"
+              role="tablist"
+              aria-label={t('reserva.horario')}
+              style={{ gridTemplateColumns: `repeat(${periodos.length}, minmax(0, 1fr))` }}
+            >
+              {periodos.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={item.id === periodo}
+                  className={`seletor-agenda-periodo-tab ${
+                    item.id === periodo ? 'seletor-agenda-periodo-tab--ativa' : ''
                   }`}
-                  role="listbox"
-                  aria-label={grupo.rotulo}
+                  onClick={() => escolherPeriodo(item.id)}
                 >
-                  {grupo.itens.map((h) => {
-                    const ativo = h === horario
+                  {item.rotulo}
+                </button>
+              ))}
+            </div>
+
+            <div className="seletor-agenda-passo">
+              <p className="seletor-agenda-passo-rotulo">{t('reserva.escolherHora')}</p>
+              <div className="seletor-agenda-horas-faixa" role="listbox" aria-label={t('reserva.escolherHora')}>
+                {horasDoPeriodo.map((hora) => {
+                  const ativa = hora === horaEscolhida
+                  return (
+                    <button
+                      key={hora}
+                      type="button"
+                      role="option"
+                      aria-selected={ativa}
+                      className={`seletor-agenda-hora-chip ${
+                        ativa ? 'seletor-agenda-hora-chip--ativo' : ''
+                      }`}
+                      onClick={() => escolherHora(hora)}
+                    >
+                      {hora}h
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {horaEscolhida && minutosDaHora.length > 0 && (
+              <div className="seletor-agenda-passo">
+                <p className="seletor-agenda-passo-rotulo">{t('reserva.escolherMinuto')}</p>
+                <div className="seletor-agenda-minutos" role="listbox" aria-label={t('reserva.escolherMinuto')}>
+                  {minutosDaHora.map((minuto) => {
+                    const ativo = minuto === minutoAtivo && horaDoSlot(horario) === horaEscolhida
                     return (
                       <button
-                        key={h}
+                        key={minuto}
                         type="button"
                         role="option"
                         aria-selected={ativo}
-                        className={`seletor-agenda-hora ${ativo ? 'seletor-agenda-hora--ativo' : ''}`}
-                        onClick={() => escolherHorario(h)}
+                        className={`seletor-agenda-minuto ${
+                          ativo ? 'seletor-agenda-minuto--ativo' : ''
+                        }`}
+                        onClick={() => escolherMinuto(minuto)}
                       >
-                        {h}
+                        :{minuto}
                       </button>
                     )
                   })}
                 </div>
               </div>
-            ))}
+            )}
           </div>
         )}
 
