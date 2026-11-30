@@ -4,6 +4,7 @@ import { calcularDistanciaKm, interpretarFeatureMapbox } from '@/services/mapasS
 import { escolherVeiculoDaCorrida } from '@/services/atendimentoEmpresa'
 import {
   empresaElegivel,
+  ordenarEmpresasParaEmail,
   ordenarEmpresasPorProximidade,
 } from '@/services/distribuicaoService'
 import { permitirSimulacaoPagamentoDev } from '@/services/pagamentoService'
@@ -325,6 +326,24 @@ describe('distribuicao por proximidade', () => {
     })
     const { ordenadas } = ordenarEmpresasPorProximidade([longe], origemLat, origemLng, 'cat1')
     expect(ordenadas).toHaveLength(0)
+  })
+
+  it('o e-mail do admin lista a empresa mesmo fora do raio', () => {
+    const longe = empresaBase({
+      id: 'ny',
+      latitude: 40.7128,
+      longitude: -74.006,
+      raio_atendimento_km: 40,
+      nome_comercial: 'Nova York',
+    })
+    const perto = empresaBase({
+      id: 'lax',
+      latitude: 33.95,
+      longitude: -118.4,
+      nome_comercial: 'Los Angeles',
+    })
+    const lista = ordenarEmpresasParaEmail([longe, perto], origemLat, origemLng, 'cat1')
+    expect(lista.map((item) => item.empresa.id)).toEqual(['lax', 'ny'])
   })
 
   it('exige o veículo da categoria mesmo com a frota vazia', () => {

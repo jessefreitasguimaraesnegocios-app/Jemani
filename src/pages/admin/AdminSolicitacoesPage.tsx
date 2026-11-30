@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import {
   listarCorridasAguardandoOferta,
-  ordenarEmpresasPorProximidade,
+  ordenarEmpresasParaEmail,
 } from '@/services/distribuicaoService'
 import { useDemoStore } from '@/store/demoStore'
 import type { Empresa } from '@/types'
@@ -18,7 +18,6 @@ export function AdminSolicitacoesPage() {
   const empresas = useDemoStore((s) => s.empresas)
   const veiculos = useDemoStore((s) => s.veiculos)
   const viagens = useDemoStore((s) => s.viagens)
-  const agendamentos = useDemoStore((s) => s.agendamentosVeiculo)
   const atribuicoes = useDemoStore((s) => s.atribuicoes)
   const enviarOfertaEmailEmpresa = useDemoStore((s) => s.enviarOfertaEmailEmpresa)
   const [msg, setMsg] = useState('')
@@ -39,17 +38,16 @@ export function AdminSolicitacoesPage() {
         mapa.set(viagem.id, [])
         continue
       }
-      const { ordenadas } = ordenarEmpresasPorProximidade(
+      const ordenadas = ordenarEmpresasParaEmail(
         empresas,
         viagem.origem_lat,
         viagem.origem_lng,
         viagem.categoria_id,
         veiculos,
-        { viagem, viagens, agendamentos },
       )
       mapa.set(
         viagem.id,
-        ordenadas.slice(0, 5).map((o) => ({
+        ordenadas.map((o) => ({
           empresa: o.empresa,
           distancia_km: o.distancia_km,
           emailEnviado: Boolean(
@@ -65,7 +63,7 @@ export function AdminSolicitacoesPage() {
       )
     }
     return mapa
-  }, [corridasDisponiveis, empresas, atribuicoes, veiculos, viagens, agendamentos])
+  }, [corridasDisponiveis, empresas, atribuicoes, veiculos])
 
   async function enviarOferta(viagemId: string, empresaId: string) {
     setErro('')

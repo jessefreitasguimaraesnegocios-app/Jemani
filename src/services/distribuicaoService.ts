@@ -121,6 +121,55 @@ export function ordenarEmpresasPorProximidade(
   return { ordenadas: elegiveis, historico }
 }
 
+function empresaPodeReceberEmail(
+  empresa: Empresa,
+  categoriaId: string,
+  veiculos?: Veiculo[],
+): { ok: boolean; motivo?: string } {
+  if (empresa.status !== 'ativa') return { ok: false, motivo: 'Empresa inativa' }
+  if (!empresa.habilitada_receber) return { ok: false, motivo: 'Não habilitada a receber corridas' }
+  if (empresa.categorias_ids.length > 0 && !empresa.categorias_ids.includes(categoriaId)) {
+    return { ok: false, motivo: 'Categoria de veículo não atendida' }
+  }
+  if (veiculos) {
+    const frotaAtiva = veiculos.filter(
+      (veiculo) => veiculo.empresa_id === empresa.id && veiculo.status !== 'inativo',
+    )
+    if (
+      frotaAtiva.length > 0 &&
+      !frotaAtiva.some((veiculo) => veiculo.categoria_id === categoriaId)
+    ) {
+      return { ok: false, motivo: 'Sem veículo dessa categoria na frota' }
+    }
+  }
+  return { ok: true }
+}
+
+/** Lista do admin para enviar e-mail: todas as empresas da categoria, da mais próxima à mais distante. */
+export function ordenarEmpresasParaEmail(
+  empresas: Empresa[],
+  origemLat: number,
+  origemLng: number,
+  categoriaId: string,
+  veiculos?: Veiculo[],
+): EmpresaComDistancia[] {
+  const lista: EmpresaComDistancia[] = []
+  for (const empresa of empresas) {
+    if (!empresaPodeReceberEmail(empresa, categoriaId, veiculos).ok) continue
+    const temCoords =
+      typeof empresa.latitude === 'number' &&
+      typeof empresa.longitude === 'number' &&
+      Number.isFinite(empresa.latitude) &&
+      Number.isFinite(empresa.longitude)
+    const distancia_km = temCoords
+      ? calcularDistanciaKm(origemLat, origemLng, empresa.latitude!, empresa.longitude!)
+      : 9999
+    lista.push({ empresa, distancia_km })
+  }
+  lista.sort((a, b) => a.distancia_km - b.distancia_km)
+  return lista
+}
+
 export function anexarViagemAoHistorico(
   historico: HistoricoDistribuicao[],
   viagemId: string,
