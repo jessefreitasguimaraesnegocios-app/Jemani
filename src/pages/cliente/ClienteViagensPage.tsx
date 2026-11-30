@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarPlus, ChevronRight } from 'lucide-react'
+import { CalendarPlus, ChevronRight, Users } from 'lucide-react'
 import { BadgeStatus } from '@/components/BadgeStatus'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
@@ -116,7 +116,6 @@ function ProximoAgendamento({
   const faltaPagamento =
     viagem.payment_status !== 'paid' &&
     (viagem.status === 'pending_payment' || viagem.payment_status === 'pending_payment')
-  // Em teste o botão aparece sempre que falta pagar (Stripe não esconde a simulação).
   const podeSimular = faltaPagamento
 
   return (
@@ -130,38 +129,69 @@ function ProximoAgendamento({
       <p className="cliente-agenda-explicacao">
         {emAndamento ? t('cliente.viagens.andamentoTexto') : t('cliente.viagens.proximoTexto')}
       </p>
-      <p className="fonte-display cliente-agenda-quando">
-        {formatarData(viagem.data_viagem, locale)}
-        <span> · {viagem.horario}</span>
-      </p>
 
-      <div className="cliente-agenda-trajeto">
-        <div className="cliente-agenda-ponto">
-          <span className="cliente-agenda-marca" aria-hidden />
-          <div>
-            <p className="cliente-agenda-rotulo">{t('cliente.viagens.embarque')}</p>
-            <p className="cliente-agenda-endereco">{viagem.origem}</p>
+      <div className="cliente-agenda-bloco">
+        <p className="cliente-agenda-bloco-rotulo">{t('cliente.viagens.quando')}</p>
+        <p className="fonte-display cliente-agenda-quando">
+          {formatarData(viagem.data_viagem, locale)}
+          <span> · {viagem.horario}</span>
+        </p>
+      </div>
+
+      <div className="cliente-agenda-bloco">
+        <p className="cliente-agenda-bloco-rotulo">{t('cliente.viagens.rota')}</p>
+        <div className="cliente-agenda-trajeto">
+          <div className="cliente-agenda-ponto">
+            <span className="cliente-agenda-marca" aria-hidden />
+            <div>
+              <p className="cliente-agenda-rotulo">{t('cliente.viagens.embarque')}</p>
+              <p className="cliente-agenda-endereco">{viagem.origem}</p>
+            </div>
           </div>
-        </div>
-        <div className="cliente-agenda-ponto">
-          <span className="cliente-agenda-marca cliente-agenda-marca--fim" aria-hidden />
-          <div>
-            <p className="cliente-agenda-rotulo">{t('cliente.viagens.destino')}</p>
-            <p className="cliente-agenda-endereco">{viagem.destino}</p>
+          <div className="cliente-agenda-ponto">
+            <span className="cliente-agenda-marca cliente-agenda-marca--fim" aria-hidden />
+            <div>
+              <p className="cliente-agenda-rotulo">{t('cliente.viagens.destino')}</p>
+              <p className="cliente-agenda-endereco">{viagem.destino}</p>
+            </div>
           </div>
         </div>
       </div>
 
-      <p className="cliente-agenda-meta">
-        {viagem.codigo}
-        {categoria ? ` · ${categoria}` : ''} · {formatarMoeda(viagem.preco_total, locale)}
-      </p>
-      {empresa && (
-        <p className="cliente-agenda-meta">
-          {t('comum.empresa')}: {empresa}
-          {motorista ? ` · ${t('comum.motorista')}: ${motorista}` : ''}
-        </p>
-      )}
+      <div className="cliente-agenda-chips">
+        <div className="cliente-agenda-chip">
+          <span className="cliente-agenda-chip-rotulo">{t('cliente.viagens.servico')}</span>
+          <strong>
+            {viagem.codigo}
+            {categoria ? ` · ${categoria}` : ''}
+          </strong>
+        </div>
+        <div className="cliente-agenda-chip">
+          <span className="cliente-agenda-chip-rotulo">{t('cliente.viagens.passageiros')}</span>
+          <strong className="cliente-agenda-chip-linha">
+            <Users size={14} aria-hidden />
+            {viagem.passageiros}
+          </strong>
+        </div>
+        <div className="cliente-agenda-chip">
+          <span className="cliente-agenda-chip-rotulo">{t('cliente.viagens.preco')}</span>
+          <strong>{formatarMoeda(viagem.preco_total, locale)}</strong>
+        </div>
+      </div>
+
+      <div className="cliente-agenda-equipe">
+        <p className="cliente-agenda-bloco-rotulo">{t('cliente.viagens.equipe')}</p>
+        {empresa || motorista ? (
+          <p className="cliente-agenda-equipe-texto">
+            {empresa ? `${t('comum.empresa')}: ${empresa}` : null}
+            {empresa && motorista ? ' · ' : null}
+            {motorista ? `${t('comum.motorista')}: ${motorista}` : null}
+          </p>
+        ) : (
+          <p className="cliente-agenda-equipe-texto">{t('cliente.viagens.aguardandoEquipe')}</p>
+        )}
+      </div>
+
       {faltaPagamento && <p className="cliente-agenda-aviso">{t('cliente.viagens.pagar')}</p>}
       {msg && <p className="cliente-agenda-aviso">{msg}</p>}
 
@@ -186,7 +216,7 @@ function ProximoAgendamento({
         </button>
       )}
 
-      <Link to={`/app/viagens/${viagem.id}`} className="cliente-agenda-ver">
+      <Link to={`/app/viagens/${viagem.id}`} className="cliente-agenda-ver-btn">
         {t('cliente.viagens.ver')}
         <ChevronRight size={18} />
       </Link>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AvaliacaoEstrelas } from '@/components/AvaliacaoEstrelas'
 import { BadgeStatus } from '@/components/BadgeStatus'
+import { DialogoConfirmacao } from '@/components/DialogoConfirmacao'
 import { ParadasHourlyCliente } from '@/components/cliente/ParadasHourlyCliente'
 import { FotoPerfilCliente } from '@/components/FotoPerfilCliente'
 import { HourlyResumo } from '@/components/HourlyResumo'
@@ -11,6 +12,7 @@ import { MapaCorrida } from '@/components/MapaCorrida'
 import { PainelVoo } from '@/components/motorista/PainelVoo'
 import { ehHourly } from '@/services/hourlyChauffeur'
 import { useAuth } from '@/contexts/AuthContext'
+import { usarIdioma } from '@/i18n/usarIdioma'
 import { stripeCheckoutDisponivel } from '@/lib/stripeApi'
 import { criarIntencaoPagamento } from '@/services/pagamentoService'
 import { useDemoStore } from '@/store/demoStore'
@@ -22,6 +24,7 @@ export function ClienteViagemDetalhePage() {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
   const { usuario, carregando } = useAuth()
+  const { t, locale } = usarIdioma()
   const viagem = useDemoStore((s) => s.viagens.find((v) => v.id === id))
   const blocoPagamentoRef = useRef<HTMLDivElement>(null)
   const empresas = useDemoStore((s) => s.empresas)
@@ -50,6 +53,7 @@ export function ClienteViagemDetalhePage() {
   const stripeConsultaEmCursoRef = useRef(false)
 
   const [motivo, setMotivo] = useState('')
+  const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(false)
   const [notaEmpresa, setNotaEmpresa] = useState(5)
   const [notaMotorista, setNotaMotorista] = useState(5)
   const [notaServico, setNotaServico] = useState(5)
@@ -239,13 +243,20 @@ export function ClienteViagemDetalhePage() {
     }
   }
 
-  function handleCancelar(e: FormEvent) {
+  function pedirConfirmacaoCancelamento(e: FormEvent) {
     e.preventDefault()
     if (!usuario) return
+    setConfirmandoCancelamento(true)
+  }
+
+  function confirmarCancelamento() {
+    if (!usuario || !viagem) return
     try {
-      cancelarViagem(viagem!.id, usuario.id, motivo || 'Cancelado pelo cliente')
+      cancelarViagem(viagem.id, usuario.id, motivo || 'Cancelado pelo cliente')
+      setConfirmandoCancelamento(false)
       setMsg('Viagem cancelada')
     } catch (err) {
+      setConfirmandoCancelamento(false)
       setMsg(err instanceof Error ? err.message : 'Erro')
     }
   }
@@ -272,12 +283,13 @@ export function ClienteViagemDetalhePage() {
   return (
     <div className="animar-entrada space-y-4">
       <Link to="/app/viagens" className="text-sm text-[var(--color-gold-deep)]">
-        ← Voltar ao agendamento
+        ← {t('cliente.viagens.voltar')}
       </Link>
 
-      <div className="cartao">
+      <div className="cartao viagem-detalhe">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
+            <p className="viagem-detalhe-olho">{t('cliente.viagens.resumoViagem')}</p>
             <h1 className="fonte-display text-3xl">{viagem.codigo}</h1>
             <p className="mt-1 text-[var(--color-slate)]">{rotuloRotaCliente(viagem)}</p>
           </div>
@@ -364,44 +376,82 @@ export function ClienteViagemDetalhePage() {
           </div>
         )}
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <Info label="Data" valor={`${formatarData(viagem.data_viagem)} · ${viagem.horario}`} />
-          <Info label="Categoria" valor={categoria?.nome ?? '—'} />
-          <Info label="Passageiros" valor={String(viagem.passageiros)} />
-          <Info label="Preço" valor={formatarMoeda(viagem.preco_total)} />
-          <Info label="Empresa" valor={empresa?.nome_comercial ?? 'Aguardando'} />
-          <div>
-            <p className="text-xs uppercase tracking-wide text-[var(--color-slate)]">Motorista</p>
-            {motorista ? (
-              <div className="mt-1 flex items-center gap-3">
-                <FotoPerfilCliente
-                  url={motorista.foto_url}
-                  nome={motorista.nome}
-                  tamanho="corrida"
-                />
-                <p className="font-medium">{motorista.nome}</p>
+        <section className="viagem-detalhe-secao">
+          <h2 className="viagem-detalhe-secao-titulo">{t('cliente.viagens.quando')}</h2>
+          <p className="fonte-display viagem-detalhe-quando">
+            {formatarData(viagem.data_viagem, locale)} · {viagem.horario}
+          </p>
+        </section>
+
+        <section className="viagem-detalhe-secao">
+          <h2 className="viagem-detalhe-secao-titulo">{t('cliente.viagens.rota')}</h2>
+          <div className="viagem-detalhe-trajeto">
+            <div className="viagem-detalhe-ponto">
+              <span className="viagem-detalhe-marca" aria-hidden />
+              <div>
+                <p className="viagem-detalhe-rotulo">{t('cliente.viagens.embarque')}</p>
+                <p className="viagem-detalhe-endereco">{viagem.origem}</p>
               </div>
-            ) : (
-              <p className="mt-1 font-medium">—</p>
+            </div>
+            <div className="viagem-detalhe-ponto">
+              <span className="viagem-detalhe-marca viagem-detalhe-marca--fim" aria-hidden />
+              <div>
+                <p className="viagem-detalhe-rotulo">{t('cliente.viagens.destino')}</p>
+                <p className="viagem-detalhe-endereco">{viagem.destino}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="viagem-detalhe-secao">
+          <h2 className="viagem-detalhe-secao-titulo">{t('cliente.viagens.servico')}</h2>
+          <div className="viagem-detalhe-grade">
+            <Info label="Categoria" valor={categoria?.nome ?? '—'} />
+            <Info label={t('cliente.viagens.passageiros')} valor={String(viagem.passageiros)} />
+            <Info label={t('cliente.viagens.preco')} valor={formatarMoeda(viagem.preco_total, locale)} />
+            <Info label="Passageiro" valor={viagem.nome_passageiro ?? usuario?.nome ?? '—'} />
+            {viagem.malas != null && <Info label="Malas" valor={String(viagem.malas)} />}
+            {viagem.numero_voo && <Info label="Voo" valor={viagem.numero_voo} />}
+            {viagem.observacoes && (
+              <div className="viagem-detalhe-largo">
+                <Info label="Observações" valor={viagem.observacoes} />
+              </div>
             )}
           </div>
-          <Info
-            label="Veículo"
-            valor={
-              veiculo
-                ? `${veiculo.marca} ${veiculo.modelo}${veiculo.placa ? ` · ${veiculo.placa}` : ''}`
-                : '—'
-            }
-          />
-          <Info label="Passageiro" valor={viagem.nome_passageiro ?? usuario?.nome ?? '—'} />
-          {viagem.malas != null && <Info label="Malas" valor={String(viagem.malas)} />}
-          {viagem.numero_voo && <Info label="Voo" valor={viagem.numero_voo} />}
-          {viagem.observacoes && (
-            <div className="sm:col-span-2">
-              <Info label="Observações" valor={viagem.observacoes} />
+        </section>
+
+        <section className="viagem-detalhe-secao">
+          <h2 className="viagem-detalhe-secao-titulo">{t('cliente.viagens.equipe')}</h2>
+          <div className="viagem-detalhe-grade">
+            <Info label="Empresa" valor={empresa?.nome_comercial ?? 'Aguardando'} />
+            <div>
+              <p className="text-xs uppercase tracking-wide text-[var(--color-slate)]">Motorista</p>
+              {motorista ? (
+                <div className="mt-1 flex items-center gap-3">
+                  <FotoPerfilCliente
+                    url={motorista.foto_url}
+                    nome={motorista.nome}
+                    tamanho="corrida"
+                  />
+                  <p className="font-medium">{motorista.nome}</p>
+                </div>
+              ) : (
+                <p className="mt-1 font-medium">—</p>
+              )}
             </div>
+            <Info
+              label="Veículo"
+              valor={
+                veiculo
+                  ? `${veiculo.marca} ${veiculo.modelo}${veiculo.placa ? ` · ${veiculo.placa}` : ''}`
+                  : '—'
+              }
+            />
+          </div>
+          {!empresa && !motorista && (
+            <p className="viagem-detalhe-nota">{t('cliente.viagens.aguardandoEquipe')}</p>
           )}
-        </div>
+        </section>
       </div>
 
       {precisaAvaliar && (
@@ -486,21 +536,33 @@ export function ClienteViagemDetalhePage() {
       {!['viagem_finalizada', 'cancelada', 'expired', 'passageiro_embarcou', 'viagem_em_andamento'].includes(
         viagem.status,
       ) && (
-        <form className="cartao space-y-3" onSubmit={handleCancelar}>
-          <h2 className="fonte-display text-2xl">Cancelar</h2>
+        <form className="cartao space-y-3" onSubmit={pedirConfirmacaoCancelamento}>
+          <h2 className="fonte-display text-2xl">{t('cliente.viagens.cancelarSecao')}</h2>
           <input
             className="campo"
-            placeholder="Motivo do cancelamento"
+            placeholder={t('cliente.viagens.cancelarMotivo')}
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
           />
           <button type="submit" className="btn-perigo">
-            Cancelar viagem
+            {t('cliente.viagens.cancelarBotao')}
           </button>
         </form>
       )}
 
       {msg && <p className="text-sm text-[var(--color-success)]">{msg}</p>}
+
+      {confirmandoCancelamento && (
+        <DialogoConfirmacao
+          titulo={t('cliente.viagens.cancelarTitulo')}
+          mensagem={t('cliente.viagens.cancelarTexto', { codigo: viagem.codigo })}
+          rotuloConfirmar={t('cliente.viagens.cancelarConfirmar')}
+          rotuloCancelar={t('comum.voltar')}
+          perigo
+          aoConfirmar={confirmarCancelamento}
+          aoCancelar={() => setConfirmandoCancelamento(false)}
+        />
+      )}
     </div>
   )
 }

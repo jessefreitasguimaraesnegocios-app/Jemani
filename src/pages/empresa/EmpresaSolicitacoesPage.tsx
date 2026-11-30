@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { OpcoesAceiteAutomatico } from '@/components/AceiteAutomaticoEmpresa'
+import { DialogoConfirmacao } from '@/components/DialogoConfirmacao'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import { empresaPodeAtenderCorrida } from '@/services/atendimentoEmpresa'
@@ -20,6 +21,7 @@ export function EmpresaSolicitacoesPage() {
   const recusarViagem = useDemoStore((s) => s.recusarViagem)
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
+  const [recusandoId, setRecusandoId] = useState<string | null>(null)
 
   if (!empresa) return <div className="cartao">{t('hist.empresaAusente')}</div>
 
@@ -49,6 +51,10 @@ export function EmpresaSolicitacoesPage() {
     return lista
   })()
 
+  const viagemRecusando = recusandoId
+    ? ofertas.find((item) => item.viagem.id === recusandoId)?.viagem
+    : undefined
+
   function aceitar(viagemId: string) {
     setErro('')
     setOk('')
@@ -69,8 +75,11 @@ export function EmpresaSolicitacoesPage() {
     }
   }
 
-  function recusar(viagemId: string) {
-    recusarViagem(viagemId, empresa!.id)
+  function confirmarRecusa() {
+    if (!recusandoId) return
+    recusarViagem(recusandoId, empresa!.id)
+    setRecusandoId(null)
+    setOk(t('empresa.solicitacoes.recusada'))
   }
 
   return (
@@ -136,16 +145,37 @@ export function EmpresaSolicitacoesPage() {
               <button type="button" className="btn-ouro" onClick={() => aceitar(viagem.id)}>
                 Aceitar
               </button>
-              <button type="button" className="btn-perigo" onClick={() => recusar(viagem.id)}>
-                Recusar
-              </button>
               <Link to={`/empresa/viagens/${viagem.id}`} className="btn-secundario">
                 Detalhes
               </Link>
+              <button
+                type="button"
+                className="btn-perigo"
+                onClick={() => {
+                  setOk('')
+                  setRecusandoId(viagem.id)
+                }}
+              >
+                Recusar
+              </button>
             </div>
           </div>
         )
       })}
+
+      {recusandoId && (
+        <DialogoConfirmacao
+          titulo={t('empresa.solicitacoes.recusarTitulo')}
+          mensagem={t('empresa.solicitacoes.recusarTexto', {
+            codigo: viagemRecusando?.codigo ?? '',
+          })}
+          rotuloConfirmar={t('empresa.solicitacoes.recusarConfirmar')}
+          rotuloCancelar={t('comum.voltar')}
+          perigo
+          aoConfirmar={confirmarRecusa}
+          aoCancelar={() => setRecusandoId(null)}
+        />
+      )}
     </div>
   )
 }

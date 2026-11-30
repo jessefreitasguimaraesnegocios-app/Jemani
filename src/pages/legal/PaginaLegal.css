@@ -1,0 +1,66 @@
+.pagina-legal {
+  margin: 0 auto;
+  display: flex;
+  min-height: 100vh;
+  max-width: 36rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 2rem 1rem;
+}
+
+.pagina-legal-marca {
+  text-align: center;
+  font-size: 2.4rem;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.pagina-legal-cartao {
+  padding: 1.35rem 1.2rem;
+  border-radius: 1.35rem;
+  background: var(--color-cream, #fffdf8);
+  border: 1px solid rgba(12, 18, 34, 0.08);
+}
+
+.pagina-legal-titulo {
+  margin: 0 0 0.85rem;
+  font-size: 1.85rem;
+  line-height: 1.1;
+}
+
+.pagina-legal-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--color-slate);
+}
+
+.pagina-legal-corpo p {
+  margin: 0;
+}
+
+.pagina-legal-voltar {
+  display: inline-block;
+  margin-top: 1.15rem;
+  color: var(--color-gold-deep, #8a6a3e);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+html[data-tema='escuro'] .pagina-legal-cartao {
+  background: #121212;
+  border-color: #2f2f2f;
+  color: #fff;
+}
+
+html[data-tema='escuro'] .pagina-legal-corpo {
+  color: #c2c2c2;
+}
+
+html[data-tema='escuro'] .pagina-legal-voltar {
+  color: #e4c48a;
+}

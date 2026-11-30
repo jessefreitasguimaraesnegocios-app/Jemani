@@ -1,0 +1,55 @@
+.dialogo-confirmacao {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px) saturate(1.1);
+  -webkit-backdrop-filter: blur(6px) saturate(1.1);
+}
+
+.dialogo-confirmacao-painel {
+  width: min(100%, 26rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.35rem 1.25rem 1.2rem;
+  border-radius: 1.25rem;
+  background: var(--color-cream, #fffdf8);
+  color: var(--color-ink, #0a0e18);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.dialogo-confirmacao-titulo {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.15;
+}
+
+.dialogo-confirmacao-texto {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--color-slate, #5c6578);
+}
+
+.dialogo-confirmacao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+}
+
+html[data-tema='escuro'] .dialogo-confirmacao-painel {
+  background: #1a1a1a;
+  color: #f6f1e8;
+  border: 1px solid #2f2f2f;
+}
+
+html[data-tema='escuro'] .dialogo-confirmacao-texto {
+  color: #c2c2c2;
+}

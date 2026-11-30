@@ -31,6 +31,11 @@ const LandingPage = carregarRota(() => import('@/pages/LandingPage'), 'LandingPa
 const EntrarPage = carregarRota(() => import('@/pages/EntrarPage'), 'EntrarPage')
 const CadastrarPage = carregarRota(() => import('@/pages/CadastrarPage'), 'CadastrarPage')
 const ConviteOfertaPage = carregarRota(() => import('@/pages/ConviteOfertaPage'), 'ConviteOfertaPage')
+const PoliticaPrivacidadePage = carregarRota(
+  () => import('@/pages/legal/PaginaLegal'),
+  'PoliticaPrivacidadePage',
+)
+const TermosUsoPage = carregarRota(() => import('@/pages/legal/PaginaLegal'), 'TermosUsoPage')
 
 const ClienteInicioPage = carregarRota(
   () => import('@/pages/cliente/ClienteInicioPage'),
@@ -183,6 +188,8 @@ export default function App() {
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/entrar" element={<EntrarPage />} />
                 <Route path="/cadastrar" element={<CadastrarPage />} />
+                <Route path="/privacidade" element={<PoliticaPrivacidadePage />} />
+                <Route path="/termos" element={<TermosUsoPage />} />
                 <Route path="/convite/:token" element={<ConviteOfertaPage />} />
 
                 <Route element={<RotaProtegida tipos={['cliente']} />}>
