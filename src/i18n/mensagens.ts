@@ -335,7 +335,7 @@ const pt = {
   'admin.solicitacoes.maisProxima': '1ª mais próxima · {nome}',
   'admin.solicitacoes.posicao': '{n}ª · {nome}',
   'admin.solicitacoes.distanciaEmail': '{km} km do embarque · {email}',
-  'admin.solicitacoes.emailEnviado': 'Aceito pelo Resend',
+  'admin.solicitacoes.emailEnviado': 'E-mail enviado',
   'admin.solicitacoes.enviarEmail': 'Enviar e-mail',
   'admin.solicitacoes.msgEnviado':
     'O Resend aceitou o e-mail da oferta {codigo}. A confirmação de entrega fica no Resend.',
@@ -1342,7 +1342,7 @@ const en: Record<ChaveTraducao, string> = {
   'admin.solicitacoes.maisProxima': '1st closest · {nome}',
   'admin.solicitacoes.posicao': '{n}th · {nome}',
   'admin.solicitacoes.distanciaEmail': '{km} km from pickup · {email}',
-  'admin.solicitacoes.emailEnviado': 'Accepted by Resend',
+  'admin.solicitacoes.emailEnviado': 'Email sent',
   'admin.solicitacoes.enviarEmail': 'Send email',
   'admin.solicitacoes.msgEnviado':
     'Resend accepted the email for {codigo}. Delivery status is available in Resend.',
@@ -2344,7 +2344,7 @@ const es: Record<ChaveTraducao, string> = {
   'admin.solicitacoes.maisProxima': '1ª más cercana · {nome}',
   'admin.solicitacoes.posicao': '{n}ª · {nome}',
   'admin.solicitacoes.distanciaEmail': '{km} km del embarque · {email}',
-  'admin.solicitacoes.emailEnviado': 'Aceptado por Resend',
+  'admin.solicitacoes.emailEnviado': 'E-mail enviado',
   'admin.solicitacoes.enviarEmail': 'Enviar correo',
   'admin.solicitacoes.msgEnviado':
     'Resend aceptó el correo de la oferta {codigo}. Consulta la entrega en Resend.',
