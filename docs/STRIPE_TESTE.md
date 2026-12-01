@@ -2,12 +2,18 @@
 
 ## Como funciona agora (padrão)
 
-O pagamento de **teste** usa as **Edge Functions do Supabase**. Elas ficam ligadas na nuvem — **não precisa** rodar `npm run stripe:local` no dia a dia.
+O pagamento de **teste** usa as **Edge Functions do Supabase** e, para QA, a API Vercel **`/api/pagamento-simulado`**. Não precisa rodar `npm run stripe:local` no dia a dia.
 
-1. Cliente paga a plataforma via Stripe Checkout (`sk_test_...` / cartão `4242…`).
+1. Cliente paga a plataforma via Stripe Checkout (`sk_test_...` / cartão `4242…`) **ou** usa **Simular pagamento** (marca pago sem cartão).
 2. Após pagamento, a corrida é distribuída às empresas.
 3. Quando a empresa aceita, se tiver `stripe_account_id`, a plataforma faz Transfer Connect.
 4. A comissão da Jemani fica na conta da plataforma.
+
+### Simular pagamento (QA)
+
+- O app chama `https://jemani.vercel.app/api/pagamento-simulado` (service role na Vercel).
+- Fallback: Edge Function `pagamento-simulado` no Supabase.
+- Liga por padrão; desliga com `VITE_ALLOW_DEV_PAYMENT=false` no build e `ALLOW_DEV_PAYMENT=false` nos secrets (Vercel/Supabase).
 
 ## Caminho rápido (recomendado)
 
@@ -79,7 +85,7 @@ Quando for ao ar de verdade (dinheiro real), faça esta lista:
 4. **Republicar** as Edge Functions depois de mudar secrets.
 5. **Connect em modo live** — empresas precisam completar onboarding de novo no live se só tinham conta de teste.
 6. **Remover / não usar** `VITE_STRIPE_API_URL` e o `npm run stripe:local` em produção.
-7. Revisar se `VITE_ALLOW_DEV_PAYMENT=false` no build de produção (e secret `ALLOW_DEV_PAYMENT` no Supabase). Hoje o botão **Simular pagamento** fica ligado por padrão para QA; em produção ele deve sumir e voltar o Stripe + webhook.
+7. Revisar se `VITE_ALLOW_DEV_PAYMENT=false` no build de produção e `ALLOW_DEV_PAYMENT=false` na Vercel/Supabase. Hoje o botão **Simular pagamento** (e `/api/pagamento-simulado`) fica ligado por padrão para QA; em produção ele deve sumir e voltar o Stripe + webhook.
 8. Testar um pagamento live pequeno e um Transfer Connect antes de liberar clientes.
 
 Detalhes extras: ver também `docs/STRIPE_PRODUCAO.md`.

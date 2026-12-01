@@ -13,7 +13,7 @@
 - [ ] `supabase functions deploy` de todas as functions Stripe
 - [ ] Connect Live ativo; empresas refazem onboarding se só tinham conta de teste
 - [ ] Sem `VITE_STRIPE_API_URL` / sem `stripe:local` em produção
-- [ ] `VITE_ALLOW_DEV_PAYMENT` desligado
+- [ ] `VITE_ALLOW_DEV_PAYMENT` desligado (`false`) e `ALLOW_DEV_PAYMENT=false` na Vercel/Supabase (some o botão e a rota `/api/pagamento-simulado`)
 - [ ] Pagamento live de teste + transfer para uma empresa parceira OK
 
 ## O que NÃO fazer

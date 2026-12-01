@@ -4,28 +4,31 @@ Marketplace de transporte executivo nos **Estados Unidos** e no **mundo** — en
 
 A plataforma capta clientes, distribui solicitações para empresas parceiras e registra a comissão.
 
-## Estado atual — 30/11/2026
+## Estado atual — 01/12/2026
 
-- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.147**.
+- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.151**.
 - **Produção web:** projeto Vercel **`jemani`** → [jemani.vercel.app](https://jemani.vercel.app) (único projeto ligado ao repo).
 - **Login:** tela com Jemani → Apple → Google → Continuar com e-mail (Apple/Google ainda placeholder) + Política de privacidade / Termos de uso.
 - **Cliente (nav):** 5 botões — Início, Agendamento, Reservar, Alertas, Perfil. Histórico fica **dentro do Agendamento** (ativas e viagens anteriores separadas).
-- **Reserva do cliente:** **3 passos** (origem/destino → data/hora → frota → pagamento na viagem). Horário em Manhã/Tarde/Noite → hora → minutos.
+- **Reserva do cliente:** **3 passos** (origem/destino → data/hora → frota → pagamento na viagem). Horário em Manhã/Tarde/Noite → hora → minutos. Showroom com adicional destacado ao lado do selo Top 1.
+- **Empresa:** vínculo de veículos aos motoristas; Financeiro com despesas, KPIs (sparkline) e gráfico de rosca.
 - **Kanban (admin e empresa):** concluídas/encerradas saem do quadro à meia-noite (fuso LA); ativas e futuras permanecem.
 - **Sessão por aba (web):** cada aba do navegador mantém JWT e `sessaoId` próprios (`sessionStorage` + `storageKey` único). Login/logout numa aba não altera outra; F5 mantém a conta da aba. No APK nativo segue uma sessão (Preferences). Detalhes: [`docs/SEGURANCA.md`](docs/SEGURANCA.md).
-- **Segurança reserva:** preço no servidor (`criar_viagem` + trigger). “Simular pagamento” ainda ligado na web/APK de teste (desligar só quando for produção real).
+- **Segurança reserva:** preço no servidor (`criar_viagem` + trigger). “Simular pagamento” ainda ligado na web/APK de teste via `/api/pagamento-simulado` (desligar só quando for produção real).
 - **Desempenho:** rotas e layouts sob demanda (`React.lazy`); Mapbox e Supabase em chunks separados; auth, sync Supabase, GPS do motorista e notificações no shell. Sync de segurança a cada 60 s (catálogo 10 min).
 - **Descoberta pública (sem HTML da SPA):** `/robots.txt`, `/llms.txt`, `/ai-catalog.json`, `/.well-known/ai-catalog.json`.
 - **Padrão do app:** tema **escuro** e idioma **EN**.
-- **Fonte de verdade:** Supabase (corridas, ofertas, GPS, frota, turnos, mensagens, notificações, comissões).
+- **Fonte de verdade:** Supabase (corridas, ofertas, GPS, frota, turnos, mensagens, notificações, comissões, vínculos motorista–veículo, despesas da empresa).
 - **Push nativo (APK):** FCM via Capacitor; tokens em `device_push_tokens`; envio só no INSERT de `notifications`. Setup: [`docs/PUSH-NATIVO.md`](docs/PUSH-NATIVO.md).
 - **E-mails de oferta:** guia de DNS, Resend, Supabase e automação em [`docs/EMAILS-OFERTAS.md`](docs/EMAILS-OFERTAS.md).
+- **Migration pendente na nuvem (se ainda não aplicada):** `supabase/migrations/20261201020000_vinculos_motorista_e_despesas.sql` (`driver_vehicles`, `company_expenses`).
 
 Histórico completo: [`CHANGELOG.md`](CHANGELOG.md).
 
 ### Pagamentos (Stripe — teste)
 
 - Checkout Session na plataforma; Connect no perfil da empresa; Transfer ao aceitar.
+- **Simular pagamento** (QA): `POST /api/pagamento-simulado` na Vercel marca `payment_status=paid` e abre ofertas; Edge Supabase permanece como fallback.
 - Guia: [`docs/STRIPE_TESTE.md`](docs/STRIPE_TESTE.md) · Produção: [`docs/STRIPE_PRODUCAO.md`](docs/STRIPE_PRODUCAO.md).
 
 ### Segurança
@@ -63,11 +66,11 @@ Outras empresas: `empresa@pacificexec.app`, `empresa@westcoastmobility.app`
 
 1. Entre como **cliente**
 2. Reserve: LAX Airport → Beverly Hills · amanhã · 15:00 · 4 passageiros · frota (3 passos)
-3. Confirme e pague com **Pagar com Stripe (teste)** (`4242 4242 4242 4242`)
+3. Confirme e pague com **Simular pagamento** (QA) ou **Pagar com Stripe (teste)** (`4242 4242 4242 4242`)
 4. Entre como **empresa** (`empresa@lapremier.app`)
-5. Aceite a solicitação e atribua motorista/veículo
+5. Aceite a solicitação e atribua motorista/veículo (na ficha do motorista, autorize os veículos da frota)
 6. Acompanhe status como cliente / motorista (no hourly, informe desembarque na reserva; depois o cliente adiciona paradas e o motorista marca “Cheguei”)
-7. Finalize e confira comissão no **admin**
+7. Finalize e confira comissão no **admin**; despesas e KPIs em Empresa → Financeiro
 
 ### Várias contas no mesmo navegador
 

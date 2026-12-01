@@ -2,6 +2,23 @@
 
 Registro das mudanças do Jemani.
 
+## [2026-12-01]
+
+### Adicionado
+
+- Empresa → Motoristas: vínculo de **veículos autorizados** na ficha do motorista (tabela `driver_vehicles` + sync).
+- Empresa → Financeiro: despesas por categoria, KPIs com sparkline, gráfico de rosca, lista de repasses. Migration `company_expenses`.
+- API Vercel `/api/pagamento-simulado` para marcar corrida paga e abrir ofertas (service role), sem depender só da Edge Function.
+
+### Alterado
+
+- Showroom da reserva: adicional do veículo grande na mesma linha do selo Top 1; spec do meio virou **Bagageiro**. APK **1.0.149**.
+- Simular pagamento: confirma na nuvem, reidrata a viagem e libera status pago / aguardando empresa. Critério de liberação alinhado ao app (`ALLOW_DEV_PAYMENT` desliga só com `false`). APK **1.0.151**.
+
+### Corrigido
+
+- Clique em **Simular pagamento** deixava a reserva em “aguardando pagamento” quando a Edge exigia secret `=== true` e falhava no servidor.
+
 ## [2026-11-30]
 
 ### Removido

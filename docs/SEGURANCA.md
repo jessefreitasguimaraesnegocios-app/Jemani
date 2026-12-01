@@ -63,7 +63,7 @@ DDoS volumétrico exige borda (Cloudflare / WAF). Rate limit em Edge Function **
 Projeto canônico: **`jemani`** → `https://jemani.vercel.app` (único ligado ao repo GitHub Jemani). Não recriar projeto `main` no mesmo repositório.
 
 1. `VITE_DEMO_MODE=false` em Production (somente nesse projeto). **Feito.**
-2. `VITE_ALLOW_DEV_PAYMENT=false` em Production **quando for produção real** (hoje permanece `true` para QA).
+2. `VITE_ALLOW_DEV_PAYMENT=false` e `ALLOW_DEV_PAYMENT=false` em Production **quando for produção real** (hoje o botão e `/api/pagamento-simulado` permanecem ligados para QA; desligam só com `false`/`0`/`off`/`no`).
 3. Remover `VITE_AVIATIONSTACK_KEY` do frontend quando possível (mover para Edge Function).
 4. Restringir `VITE_MAPBOX_ACCESS_TOKEN` no painel Mapbox (URL/app) **ou** remover e usar só proxy.
 5. Ativar Deployment Protection / WAF se o plano permitir.
