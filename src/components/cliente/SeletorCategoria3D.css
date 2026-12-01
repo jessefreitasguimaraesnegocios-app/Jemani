@@ -30,9 +30,20 @@
   color: var(--ouro);
 }
 
-.showroom-selo {
-  display: inline-block;
+.showroom-topo-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   margin-top: 0.7rem;
+  min-height: 2.35rem;
+}
+
+.showroom-selo {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  max-width: 58%;
   padding: 0.18rem 0.55rem;
   border-radius: 999px;
   border: 1px solid rgba(201, 164, 108, 0.7);
@@ -40,6 +51,25 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ouro);
+  line-height: 1.25;
+}
+
+.showroom-selo-espaco {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.showroom-preco {
+  margin: 0;
+  flex: 0 0 auto;
+  font-family: var(--fonte-display, Georgia, 'Times New Roman', serif);
+  font-size: 1.85rem;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #f6f1e8;
+  white-space: nowrap;
+  text-align: right;
 }
 
 .showroom-nome {

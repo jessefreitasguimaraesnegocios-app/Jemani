@@ -406,7 +406,18 @@ export function SeletorCategoria3D({
       <header className="showroom-cabeca">
         <p className="showroom-marca">Jemani</p>
         <p className="showroom-kicker">Frota de luxo</p>
-        {elite && <span className="showroom-selo">Top 1 · Proteção de elite</span>}
+        <div className="showroom-topo-linha">
+          {elite ? (
+            <span className="showroom-selo">Top 1 · Proteção de elite</span>
+          ) : (
+            <span className="showroom-selo-espaco" aria-hidden="true" />
+          )}
+          <p className="showroom-preco">
+            {selecionada.adicional_preco > 0
+              ? `+${formatarAdicional(selecionada.adicional_preco)}`
+              : 'Incluso'}
+          </p>
+        </div>
         <h3 className="showroom-nome">{selecionada.nome}</h3>
         {veiculoSelecionado && (
           <p className="showroom-modelo">
@@ -439,11 +450,13 @@ export function SeletorCategoria3D({
         </li>
         <li>
           <span className="showroom-spec-valor">
-            {selecionada.adicional_preco > 0
-              ? `+${formatarAdicional(selecionada.adicional_preco)}`
-              : 'Incluso'}
+            {veiculoSelecionado
+              ? veiculoSelecionado.bagageiro
+                ? 'Amplo'
+                : 'Padrão'
+              : 'Sob consulta'}
           </span>
-          <span className="showroom-spec-rotulo">Adicional</span>
+          <span className="showroom-spec-rotulo">Bagageiro</span>
         </li>
         <li>
           <span className="showroom-spec-valor">{elite ? 'Elite' : 'Preto'}</span>
