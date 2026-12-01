@@ -120,6 +120,7 @@ import type {
   CategoriaVeiculo,
   Comissao,
   ConfiguracaoPlataforma,
+  DespesaEmpresa,
   Empresa,
   EnderecoLocal,
   ExtensaoViagem,
@@ -144,7 +145,16 @@ import type {
   TurnoMotorista,
   Veiculo,
   Viagem,
+  VinculoMotoristaVeiculo,
 } from '@/types'
+import {
+  apagarDespesaEmpresaNuvem,
+  gravarDespesaEmpresaNuvem,
+} from '@/services/nuvemDespesasEmpresa'
+import {
+  apagarVinculoMotoristaNuvem,
+  gravarVinculoMotoristaNuvem,
+} from '@/services/nuvemVinculosMotorista'
 import { supabase } from '@/lib/supabase'
 import {
   calcularExpiracaoConvite,
@@ -218,6 +228,8 @@ interface EstadoDemo {
   convitesOferta: ConviteOferta[]
   pagamentos: Pagamento[]
   comissoes: Comissao[]
+  vinculosMotoristaVeiculo: VinculoMotoristaVeiculo[]
+  despesasEmpresa: DespesaEmpresa[]
   mensalidades: MensalidadeEmpresa[]
   /** Preferências locais de plano (sobrevivem ao refresh da nuvem). */
   planosAcessoEmpresas: Record<
@@ -330,6 +342,17 @@ interface EstadoDemo {
   aplicarConfiguracoesNuvem: (configs: ConfiguracaoPlataforma[]) => void
   aplicarEmpresasNuvem: (empresas: Empresa[]) => void
   aplicarComissoesNuvem: (comissoes: Comissao[]) => void
+  aplicarVinculosMotoristaNuvem: (vinculos: VinculoMotoristaVeiculo[]) => void
+  aplicarDespesasEmpresaNuvem: (despesas: DespesaEmpresa[]) => void
+  alternarVinculoMotoristaVeiculo: (dados: {
+    empresaId: string
+    motoristaId: string
+    veiculoId: string
+  }) => Promise<VinculoMotoristaVeiculo | null>
+  salvarDespesaEmpresa: (
+    dados: Omit<DespesaEmpresa, 'id' | 'created_at' | 'updated_at'> & { id?: string },
+  ) => Promise<DespesaEmpresa>
+  excluirDespesaEmpresa: (id: string) => Promise<void>
   solicitarFinalizacao: (viagemId: string) => { ok: boolean; mensagem: string }
   confirmarFinalizacao: (viagemId: string, usuarioId: string, confirmado: boolean) => Viagem
   cancelarViagem: (viagemId: string, usuarioId: string, motivo: string) => Viagem
@@ -3743,6 +3766,7 @@ export const useDemoStore = create<EstadoDemo>()(
           bagageiro: dados.bagageiro ?? true,
           fotos: dados.fotos ?? [],
           placa: dados.placa,
+          motorista_fixo_id: dados.motorista_fixo_id,
           status: dados.status ?? 'disponivel',
           created_at: agora,
           updated_at: agora,
@@ -4470,10 +4494,129 @@ export const useDemoStore = create<EstadoDemo>()(
           return { comissoes: [...mapa.values()] }
         })
       },
+
+      aplicarVinculosMotoristaNuvem: (remotos) => {
+        set((state) => {
+          const mapa = new Map(state.vinculosMotoristaVeiculo.map((item) => [item.id, item]))
+          for (const remoto of remotos) mapa.set(remoto.id, remoto)
+          return { vinculosMotoristaVeiculo: [...mapa.values()] }
+        })
+      },
+
+      aplicarDespesasEmpresaNuvem: (remotos) => {
+        set((state) => {
+          const mapa = new Map(state.despesasEmpresa.map((item) => [item.id, item]))
+          for (const remoto of remotos) mapa.set(remoto.id, remoto)
+          return { despesasEmpresa: [...mapa.values()] }
+        })
+      },
+
+      alternarVinculoMotoristaVeiculo: async ({ empresaId, motoristaId, veiculoId }) => {
+        const atual = get().vinculosMotoristaVeiculo.find(
+          (v) => v.motorista_id === motoristaId && v.veiculo_id === veiculoId,
+        )
+        if (atual) {
+          set((s) => ({
+            vinculosMotoristaVeiculo: s.vinculosMotoristaVeiculo.filter((v) => v.id !== atual.id),
+          }))
+          try {
+            await apagarVinculoMotoristaNuvem(atual.id)
+          } catch (err) {
+            set((s) => ({
+              vinculosMotoristaVeiculo: [...s.vinculosMotoristaVeiculo, atual],
+            }))
+            throw err instanceof Error ? err : new Error('Não foi possível remover o vínculo.')
+          }
+          return null
+        }
+        const novo: VinculoMotoristaVeiculo = {
+          id: gerarId(),
+          empresa_id: empresaId,
+          motorista_id: motoristaId,
+          veiculo_id: veiculoId,
+          created_at: agoraIso(),
+        }
+        set((s) => ({
+          vinculosMotoristaVeiculo: [...s.vinculosMotoristaVeiculo, novo],
+        }))
+        try {
+          await gravarVinculoMotoristaNuvem(novo)
+        } catch (err) {
+          set((s) => ({
+            vinculosMotoristaVeiculo: s.vinculosMotoristaVeiculo.filter((v) => v.id !== novo.id),
+          }))
+          throw err instanceof Error ? err : new Error('Não foi possível vincular o veículo.')
+        }
+        return novo
+      },
+
+      salvarDespesaEmpresa: async (dados) => {
+        const agora = agoraIso()
+        if (dados.id) {
+          const atual = get().despesasEmpresa.find((d) => d.id === dados.id)
+          if (!atual) throw new Error('Despesa não encontrada.')
+          const atualizada: DespesaEmpresa = {
+            ...atual,
+            ...dados,
+            id: atual.id,
+            updated_at: agora,
+          }
+          set((s) => ({
+            despesasEmpresa: s.despesasEmpresa.map((d) => (d.id === atual.id ? atualizada : d)),
+          }))
+          try {
+            await gravarDespesaEmpresaNuvem(atualizada)
+          } catch (err) {
+            set((s) => ({
+              despesasEmpresa: s.despesasEmpresa.map((d) => (d.id === atual.id ? atual : d)),
+            }))
+            throw err instanceof Error ? err : new Error('Não foi possível salvar a despesa.')
+          }
+          return atualizada
+        }
+        const nova: DespesaEmpresa = {
+          id: gerarId(),
+          empresa_id: dados.empresa_id,
+          categoria: dados.categoria,
+          descricao: dados.descricao,
+          valor: Number(dados.valor) || 0,
+          data: dados.data.slice(0, 10),
+          veiculo_id: dados.veiculo_id,
+          motorista_id: dados.motorista_id,
+          created_at: agora,
+          updated_at: agora,
+        }
+        set((s) => ({ despesasEmpresa: [nova, ...s.despesasEmpresa] }))
+        try {
+          await gravarDespesaEmpresaNuvem(nova)
+        } catch (err) {
+          set((s) => ({
+            despesasEmpresa: s.despesasEmpresa.filter((d) => d.id !== nova.id),
+          }))
+          throw err instanceof Error ? err : new Error('Não foi possível salvar a despesa.')
+        }
+        return nova
+      },
+
+      excluirDespesaEmpresa: async (id) => {
+        const atual = get().despesasEmpresa.find((d) => d.id === id)
+        if (!atual) return
+        set((s) => ({
+          despesasEmpresa: s.despesasEmpresa.filter((d) => d.id !== id),
+        }))
+        try {
+          await apagarDespesaEmpresaNuvem(id)
+        } catch (err) {
+          set((s) => ({
+            despesasEmpresa: [atual, ...s.despesasEmpresa],
+          }))
+          throw err instanceof Error ? err : new Error('Não foi possível excluir a despesa.')
+        }
+      },
     }),
     {
       name: 'jemani-demo-v5',
-      version: 18,
+      version: 19,
       storage: createJSONStorage(() => storageZustandPorAba()),
       partialize: (estado): ReturnType<typeof estadoInicial> => {
         if (usarNuvemComoFonte()) {
@@ -4506,6 +4649,8 @@ export const useDemoStore = create<EstadoDemo>()(
             turnos: [],
             agendamentosVeiculo: [],
             comissoes: [],
+            vinculosMotoristaVeiculo: [],
+            despesasEmpresa: [],
             mensalidades: estado.mensalidades ?? [],
             planosAcessoEmpresas: estado.planosAcessoEmpresas ?? {},
             extensoesViagem: [],
@@ -4577,6 +4722,19 @@ export const useDemoStore = create<EstadoDemo>()(
           avisosHourly: Array.isArray((persistido as { avisosHourly?: AvisoHourly[] }).avisosHourly)
             ? (persistido as { avisosHourly: AvisoHourly[] }).avisosHourly
             : [],
+          vinculosMotoristaVeiculo: Array.isArray(
+            (persistido as { vinculosMotoristaVeiculo?: VinculoMotoristaVeiculo[] })
+              .vinculosMotoristaVeiculo,
+          )
+            ? (persistido as { vinculosMotoristaVeiculo: VinculoMotoristaVeiculo[] })
+                .vinculosMotoristaVeiculo
+            : ((base as { vinculosMotoristaVeiculo?: VinculoMotoristaVeiculo[] })
+                .vinculosMotoristaVeiculo ?? []),
+          despesasEmpresa: Array.isArray(
+            (persistido as { despesasEmpresa?: DespesaEmpresa[] }).despesasEmpresa,
+          )
+            ? (persistido as { despesasEmpresa: DespesaEmpresa[] }).despesasEmpresa
+            : ((base as { despesasEmpresa?: DespesaEmpresa[] }).despesasEmpresa ?? []),
           regrasPreco: (base.regrasPreco ?? []).map((r) => ({
             ...r,
             preco_por_hora: Number(r.preco_por_hora ?? 0),
@@ -4642,6 +4800,8 @@ export const useDemoStore = create<EstadoDemo>()(
             turnos: [],
             agendamentosVeiculo: [],
             comissoes: [],
+            vinculosMotoristaVeiculo: [],
+            despesasEmpresa: [],
             extensoesViagem: [],
             avisosHourly: [],
             convitesOferta: [],

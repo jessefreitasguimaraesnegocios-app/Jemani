@@ -46,7 +46,12 @@ export function EmpresaMotoristasPage() {
   const historicos = useDemoStore((s) => s.historicos)
   const turnos = useDemoStore((s) => s.turnos)
   const veiculos = useDemoStore((s) => s.veiculos)
+  const vinculosMotoristaVeiculo = useDemoStore((s) => s.vinculosMotoristaVeiculo)
+  const alternarVinculoMotoristaVeiculo = useDemoStore((s) => s.alternarVinculoMotoristaVeiculo)
   const agendamentos = useDemoStore((s) => s.agendamentosVeiculo)
+  const [erroVinculo, setErroVinculo] = useState('')
+  const [okVinculo, setOkVinculo] = useState('')
+  const [vinculandoId, setVinculandoId] = useState<string | null>(null)
   const motoristas = useMemo(
     () => todosMotoristas.filter((m) => m.empresa_id === empresa?.id),
     [todosMotoristas, empresa?.id],
@@ -80,6 +85,47 @@ export function EmpresaMotoristasPage() {
   const inputFotoRef = useRef<HTMLInputElement>(null)
 
   const motoristaAberto = motoristas.find((m) => m.id === motoristaId) ?? null
+  const veiculosEmpresa = useMemo(
+    () =>
+      veiculos.filter(
+        (v) => v.empresa_id === empresa?.id && v.status !== 'inativo',
+      ),
+    [veiculos, empresa?.id],
+  )
+  const idsVinculados = useMemo(() => {
+    if (!motoristaAberto) return new Set<string>()
+    return new Set(
+      vinculosMotoristaVeiculo
+        .filter((v) => v.motorista_id === motoristaAberto.id)
+        .map((v) => v.veiculo_id),
+    )
+  }, [vinculosMotoristaVeiculo, motoristaAberto])
+
+  async function aoAlternarVeiculo(veiculoId: string) {
+    if (!empresa || !motoristaAberto) return
+    setErroVinculo('')
+    setOkVinculo('')
+    setVinculandoId(veiculoId)
+    try {
+      const resultado = await alternarVinculoMotoristaVeiculo({
+        empresaId: empresa.id,
+        motoristaId: motoristaAberto.id,
+        veiculoId,
+      })
+      setOkVinculo(
+        resultado
+          ? t('empresa.motoristas.veiculoAdicionado')
+          : t('empresa.motoristas.veiculoRemovido'),
+      )
+    } catch (err) {
+      setErroVinculo(
+        err instanceof Error ? err.message : t('empresa.motoristas.veiculoErro'),
+      )
+    } finally {
+      setVinculandoId(null)
+    }
+  }
+
   const historico = useMemo(() => {
     if (!empresa || !motoristaAberto) return null
     return montarHistoricoMotorista({
@@ -268,6 +314,47 @@ export function EmpresaMotoristasPage() {
             {erroFoto && <p className="motorista-erro">{erroFoto}</p>}
             {okFoto && <p className="motorista-ok">{okFoto}</p>}
           </div>
+        </div>
+
+        <div className="cartao motorista-frota-bloco">
+          <p className="rotulo">{t('empresa.motoristas.veiculosTitulo')}</p>
+          <p className="motorista-foto-dica">{t('empresa.motoristas.veiculosDica')}</p>
+          {veiculosEmpresa.length === 0 ? (
+            <p className="motorista-vazio">{t('empresa.motoristas.semVeiculosEmpresa')}</p>
+          ) : (
+            <div className="motorista-frota-lista">
+              {veiculosEmpresa.map((veiculo) => {
+                const vinculado = idsVinculados.has(veiculo.id)
+                const fixo = veiculo.motorista_fixo_id === motoristaAberto.id
+                return (
+                  <button
+                    key={veiculo.id}
+                    type="button"
+                    className={cn(
+                      'motorista-frota-item',
+                      vinculado && 'motorista-frota-item--ativo',
+                    )}
+                    disabled={vinculandoId === veiculo.id}
+                    onClick={() => void aoAlternarVeiculo(veiculo.id)}
+                  >
+                    <span className="motorista-frota-nome">
+                      {veiculo.marca} {veiculo.modelo}
+                      {veiculo.placa ? ` · ${veiculo.placa}` : ''}
+                    </span>
+                    <span className="motorista-frota-meta">
+                      {fixo
+                        ? t('empresa.motoristas.veiculoFixo')
+                        : vinculado
+                          ? t('empresa.motoristas.veiculoVinculado')
+                          : t('empresa.motoristas.veiculoDisponivel')}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {erroVinculo && <p className="motorista-erro">{erroVinculo}</p>}
+          {okVinculo && <p className="motorista-ok">{okVinculo}</p>}
         </div>
 
         <div className="motorista-periodos">

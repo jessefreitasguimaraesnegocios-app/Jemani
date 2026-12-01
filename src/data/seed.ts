@@ -8,6 +8,7 @@ import type {
   CategoriaVeiculo,
   Comissao,
   ConfiguracaoPlataforma,
+  DespesaEmpresa,
   Empresa,
   ExtensaoViagem,
   HistoricoDistribuicao,
@@ -21,6 +22,7 @@ import type {
   TurnoMotorista,
   Veiculo,
   Viagem,
+  VinculoMotoristaVeiculo,
 } from '@/types'
 import { amanhaIso, agoraIso } from '@/utils/format'
 
@@ -471,6 +473,8 @@ export function criarDadosIniciais(): {
   atribuicoes: AtribuicaoViagem[]
   pagamentos: Pagamento[]
   comissoes: Comissao[]
+  vinculosMotoristaVeiculo: VinculoMotoristaVeiculo[]
+  despesasEmpresa: DespesaEmpresa[]
   notificacoes: Notificacao[]
   avaliacoes: Avaliacao[]
   distribuicoes: HistoricoDistribuicao[]
@@ -1186,6 +1190,75 @@ export function criarDadosIniciais(): {
       created_at: agora,
     }))
 
+  const vinculosMotoristaVeiculo: VinculoMotoristaVeiculo[] = [
+    {
+      id: 'aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaa01',
+      empresa_id: IDS.empresaLa,
+      motorista_id: IDS.motorista1,
+      veiculo_id: '99999999-9999-9999-9999-999999999901',
+      created_at: agora,
+    },
+    {
+      id: 'aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaa02',
+      empresa_id: IDS.empresaLa,
+      motorista_id: IDS.motorista1,
+      veiculo_id: '99999999-9999-9999-9999-999999999902',
+      created_at: agora,
+    },
+    {
+      id: 'aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaa03',
+      empresa_id: IDS.empresaLa,
+      motorista_id: IDS.motorista2,
+      veiculo_id: '99999999-9999-9999-9999-999999999915',
+      created_at: agora,
+    },
+  ]
+
+  const despesasEmpresa: DespesaEmpresa[] = [
+    {
+      id: 'ddddddd1-dddd-dddd-dddd-dddddddddd01',
+      empresa_id: IDS.empresaLa,
+      categoria: 'combustivel',
+      descricao: 'Abastecimento frota LAX',
+      valor: 420,
+      data: agora.slice(0, 10),
+      created_at: agora,
+      updated_at: agora,
+    },
+    {
+      id: 'ddddddd1-dddd-dddd-dddd-dddddddddd02',
+      empresa_id: IDS.empresaLa,
+      categoria: 'lavagem',
+      descricao: 'Lavagem Escalade',
+      valor: 85,
+      data: agora.slice(0, 10),
+      veiculo_id: '99999999-9999-9999-9999-999999999902',
+      created_at: agora,
+      updated_at: agora,
+    },
+    {
+      id: 'ddddddd1-dddd-dddd-dddd-dddddddddd03',
+      empresa_id: IDS.empresaLa,
+      categoria: 'manutencao',
+      descricao: 'Revisão S-Class',
+      valor: 640,
+      data: agora.slice(0, 10),
+      veiculo_id: '99999999-9999-9999-9999-999999999915',
+      created_at: agora,
+      updated_at: agora,
+    },
+    {
+      id: 'ddddddd1-dddd-dddd-dddd-dddddddddd04',
+      empresa_id: IDS.empresaLa,
+      categoria: 'seguro',
+      descricao: 'Parcela seguro frota',
+      valor: 1100,
+      data: agora.slice(0, 10),
+      created_at: agora,
+      updated_at: agora,
+    },
+  ]
+
   return completarCatalogo({
     perfis,
     senhas,
@@ -1200,6 +1273,8 @@ export function criarDadosIniciais(): {
     atribuicoes: [],
     pagamentos: [],
     comissoes,
+    vinculosMotoristaVeiculo,
+    despesasEmpresa,
     notificacoes: [
       {
         id: 'cccccccc-cccc-cccc-cccc-cccccccccc01',

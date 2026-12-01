@@ -192,6 +192,36 @@ export interface Motorista {
   updated_at: string
 }
 
+/** Veículos que o motorista está autorizado a operar na frota da empresa. */
+export interface VinculoMotoristaVeiculo {
+  id: string
+  empresa_id: string
+  motorista_id: string
+  veiculo_id: string
+  created_at: string
+}
+
+export type CategoriaDespesaEmpresa =
+  | 'combustivel'
+  | 'manutencao'
+  | 'lavagem'
+  | 'seguro'
+  | 'pedagio'
+  | 'outros'
+
+export interface DespesaEmpresa {
+  id: string
+  empresa_id: string
+  categoria: CategoriaDespesaEmpresa
+  descricao: string
+  valor: number
+  data: string
+  veiculo_id?: string
+  motorista_id?: string
+  created_at: string
+  updated_at: string
+}
+
 export interface TurnoMotorista {
   id: string
   motorista_id: string

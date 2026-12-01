@@ -62,6 +62,8 @@ import {
   listarRegrasPrecoNuvem,
 } from '@/services/nuvemCatalogo'
 import { listarComissoesNuvem } from '@/services/nuvemComissoes'
+import { listarDespesasEmpresaNuvem } from '@/services/nuvemDespesasEmpresa'
+import { listarVinculosMotoristaNuvem } from '@/services/nuvemVinculosMotorista'
 import { gravarVeiculosNuvem, listarVeiculosNuvem } from '@/services/nuvemVeiculos'
 import { useDemoStore } from '@/store/demoStore'
 import type { TurnoMotorista, Viagem } from '@/types'
@@ -106,9 +108,19 @@ export function SincronizarNuvem() {
       store().aplicarConfiguracoesNuvem(configs)
       store().aplicarEmpresasNuvem(empresas)
       // Não empurra seed/local → nuvem automaticamente (evita poluir o catálogo).
-      if (sessao.tipo === 'admin') {
+      if (sessao.tipo === 'admin' || sessao.tipo === 'empresa') {
         const comissoes = await listarComissoesNuvem()
         if (ativoRef.current && comissoes.length) store().aplicarComissoesNuvem(comissoes)
+      }
+      if (sessao.tipo === 'empresa') {
+        const empresa = store().obterEmpresaDoUsuario(sessao.id)
+        const [vinculos, despesas] = await Promise.all([
+          listarVinculosMotoristaNuvem(empresa?.id),
+          listarDespesasEmpresaNuvem(empresa?.id),
+        ])
+        if (!ativoRef.current) return
+        if (vinculos.length) store().aplicarVinculosMotoristaNuvem(vinculos)
+        if (despesas.length) store().aplicarDespesasEmpresaNuvem(despesas)
       }
     }
 
