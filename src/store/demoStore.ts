@@ -1593,8 +1593,19 @@ export const useDemoStore = create<EstadoDemo>()(
         const state = get()
         const viagem = state.viagens.find((v) => v.id === viagemId)
         if (!viagem) throw new Error('Viagem não encontrada')
-        if (viagem.payment_status === 'paid') throw new Error('Pagamento já registrado')
-        if (viagem.status !== 'pending_payment') {
+        if (viagem.payment_status === 'paid') {
+          try {
+            get().iniciarDistribuicaoAposPagamento(viagemId)
+          } catch {
+            /* já paga */
+          }
+          await get().completarOfertasComNuvem(viagemId)
+          return get().viagens.find((v) => v.id === viagemId) ?? viagem
+        }
+        if (
+          viagem.status !== 'pending_payment' &&
+          viagem.payment_status !== 'pending_payment'
+        ) {
           throw new Error('Viagem não está aguardando pagamento')
         }
 
@@ -1607,35 +1618,49 @@ export const useDemoStore = create<EstadoDemo>()(
 
         // Servidor (service role): só ele pode marcar payment_status=paid (trigger RLS).
         if (usarNuvemComoFonte()) {
-          const gravou = await gravarViagemNuvem(viagem)
-          if (!gravou) {
-            throw new Error(
-              'Corrida ainda não está no Supabase. Aguarde a sincronização e tente de novo.',
-            )
+          let remota = await buscarViagemNuvem(viagem.id)
+          if (!remota) {
+            const gravou = await gravarViagemNuvem(viagem)
+            if (!gravou) {
+              throw new Error(
+                'Corrida ainda não está no Supabase. Aguarde a sincronização e tente de novo.',
+              )
+            }
+            remota = await buscarViagemNuvem(viagem.id)
           }
-          try {
-            await marcarPagamentoSimulado(viagem.id)
-          } catch (erro) {
-            throw new Error(
-              erro instanceof Error
-                ? `Não foi possível confirmar o pagamento na nuvem: ${erro.message}`
-                : 'Não foi possível confirmar o pagamento na nuvem.',
-            )
+          if (remota?.payment_status !== 'paid') {
+            try {
+              await marcarPagamentoSimulado(viagem.id)
+            } catch (erro) {
+              throw new Error(
+                erro instanceof Error
+                  ? `Não foi possível confirmar o pagamento na nuvem: ${erro.message}`
+                  : 'Não foi possível confirmar o pagamento na nuvem.',
+              )
+            }
+          }
+          const confirmada = await buscarViagemNuvem(viagem.id)
+          if (confirmada?.payment_status === 'paid') {
+            get().aplicarViagemNuvem(confirmada, true)
           }
         } else {
           await marcarPagamentoSimulado(viagem.id).catch(() => undefined)
         }
 
         const agora = agoraIso()
+        const atual = get().viagens.find((v) => v.id === viagemId) ?? viagem
         const viagemPaga: Viagem = {
-          ...viagem,
-          status: 'aguardando_empresa',
+          ...atual,
+          status:
+            atual.payment_status === 'paid' && atual.status !== 'pending_payment'
+              ? atual.status
+              : 'aguardando_empresa',
           payment_status: 'paid',
-          version: viagem.version + 1,
+          version: Math.max(atual.version, viagem.version) + (atual.payment_status === 'paid' ? 0 : 1),
           updated_at: agora,
         }
-        set({
-          pagamentos: state.pagamentos.map((p) =>
+        set((s) => ({
+          pagamentos: s.pagamentos.map((p) =>
             p.booking_id === viagemId
               ? {
                   ...p,
@@ -1647,7 +1672,7 @@ export const useDemoStore = create<EstadoDemo>()(
                 }
               : p,
           ),
-          viagens: state.viagens.map((v) => (v.id === viagemId ? viagemPaga : v)),
+          viagens: s.viagens.map((v) => (v.id === viagemId ? viagemPaga : v)),
           auditLogs: [
             {
               id: gerarId(),
@@ -1658,9 +1683,9 @@ export const useDemoStore = create<EstadoDemo>()(
               metadados: { payment_id: resultado.paymentId },
               created_at: agora,
             },
-            ...state.auditLogs,
+            ...s.auditLogs,
           ],
-        })
+        }))
 
         registrarHistorico(set, get, viagemId, 'pending_payment', 'paid', usuarioId, 'DEV simulado')
         // Offertas: edge já criou na nuvem; completa/mescla no store local sem regravar payment_status.

@@ -90,9 +90,9 @@ async function chamarFuncao<T>(
   permitirAnon = false,
 ): Promise<T> {
   const local = apiLocal()
-  // Criar Checkout na Vercel (secret sk_test). Confirmar sessão na Edge Function
-  // do Supabase (service role marca pago + cria ofertas — o cliente não pode).
-  const viaVercel = nome === 'stripe-criar-checkout'
+  // Checkout e simulação de pagamento na Vercel (service role / secrets).
+  // Evita depender só da Edge Function do Supabase para o botão "Simular pagamento".
+  const viaVercel = nome === 'stripe-criar-checkout' || nome === 'pagamento-simulado'
   const endpoint = local
     ? `${local}/${nome}`
     : viaVercel

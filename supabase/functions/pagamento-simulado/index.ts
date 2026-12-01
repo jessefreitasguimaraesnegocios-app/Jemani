@@ -3,16 +3,17 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { CORS, json } from '../_shared/cors.ts'
 import { exigirUsuario, ehAdmin, RespostaAuth } from '../_shared/auth.ts'
 import { distribuirOfertasAposPagamento } from '../_shared/distribuirOfertas.ts'
+import { simulacaoPagamentoPermitida } from '../_shared/pagamentoDev.ts'
 
 /**
  * Marca a corrida como paga sem Stripe e abre ofertas às empresas elegíveis.
- * Só para teste (secret ALLOW_DEV_PAYMENT=true).
+ * Desliga só com ALLOW_DEV_PAYMENT=false (mesmo critério do app).
  */
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ erro: 'Método não permitido' }, 405)
 
-  if (Deno.env.get('ALLOW_DEV_PAYMENT') !== 'true') {
+  if (!simulacaoPagamentoPermitida()) {
     return json({ erro: 'Simulação de pagamento desligada no servidor' }, 403)
   }
 

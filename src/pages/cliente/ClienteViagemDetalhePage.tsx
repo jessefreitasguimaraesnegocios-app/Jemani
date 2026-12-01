@@ -317,7 +317,7 @@ export function ClienteViagemDetalhePage() {
                   setMsg('')
                   void simularPagamentoEDistribuir(viagem.id, usuario.id)
                     .then(() =>
-                      setMsg('Pagamento simulado. Corrida liberada para as empresas.'),
+                      setMsg('Pagamento confirmado. Corrida liberada para as empresas.'),
                     )
                     .catch((err) =>
                       setMsg(err instanceof Error ? err.message : 'Erro ao simular pagamento'),
@@ -338,6 +338,18 @@ export function ClienteViagemDetalhePage() {
                 </button>
               )}
             </div>
+            {msg && (
+              <p
+                className="mt-2 text-sm"
+                style={{
+                  color: msg.toLowerCase().includes('confirmado') || msg.toLowerCase().includes('liberada')
+                    ? '#6bc4a6'
+                    : '#d98b8b',
+                }}
+              >
+                {msg}
+              </p>
+            )}
             <p className="mt-2 text-xs text-[var(--color-slate)]">
               Em teste, use <strong>Simular pagamento</strong> — marca pago no banco e envia às
               empresas (sem cartão).

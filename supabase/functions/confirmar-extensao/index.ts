@@ -71,7 +71,8 @@ Deno.serve(async (req: Request) => {
     let checkoutSession: string | null = null
 
     if (provider === 'dev_simulado') {
-      if (Deno.env.get('ALLOW_DEV_PAYMENT') !== 'true') {
+      const { simulacaoPagamentoPermitida } = await import('../_shared/pagamentoDev.ts')
+      if (!simulacaoPagamentoPermitida()) {
         return json({ erro: 'Simulação de pagamento desligada no servidor' }, 403)
       }
       metodo = 'dev_simulado'
