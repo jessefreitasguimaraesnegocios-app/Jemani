@@ -4,6 +4,10 @@ Registro das mudanças do Jemani.
 
 ## [2026-11-30]
 
+### Removido
+
+- Código morto: `ClienteHistoricoViagensPage`, `VidroLiquido`, deps `gsap`/`date-fns`, assets antigos do cartão/`hero.png`, `tmp_mig1.json` e i18n órfã do histórico na nav. APK **1.0.148**.
+
 ### Adicionado
 
 - Login: Apple / Google (placeholder) + Continuar com e-mail; rodapé com Política de privacidade e Termos de uso (`/privacidade`, `/termos`).
