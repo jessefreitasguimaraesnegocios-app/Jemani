@@ -955,6 +955,8 @@ const pt = {
   'empresa.financeiro.despesaRemovida': 'Despesa removida.',
   'empresa.financeiro.despesaInvalida': 'Preencha descrição, valor e data.',
   'empresa.financeiro.despesaErro': 'Não foi possível salvar a despesa.',
+  'empresa.financeiro.avisoTabelaAusente':
+    'Salvo neste aparelho. No Supabase ainda falta a tabela company_expenses — aplique a migration 20261201020000_vinculos_motorista_e_despesas.sql.',
   'empresa.financeiro.semDespesas': 'Nenhuma despesa neste período.',
   'empresa.financeiro.semLancamentos': 'Nenhum repasse neste período.',
   'empresa.financeiro.cat.combustivel': 'Combustível',
@@ -2002,6 +2004,8 @@ const en: Record<ChaveTraducao, string> = {
   'empresa.financeiro.despesaRemovida': 'Expense removed.',
   'empresa.financeiro.despesaInvalida': 'Fill description, amount and date.',
   'empresa.financeiro.despesaErro': 'Could not save the expense.',
+  'empresa.financeiro.avisoTabelaAusente':
+    'Saved on this device. Supabase is missing company_expenses — apply migration 20261201020000_vinculos_motorista_e_despesas.sql.',
   'empresa.financeiro.semDespesas': 'No expenses in this period.',
   'empresa.financeiro.semLancamentos': 'No payouts in this period.',
   'empresa.financeiro.cat.combustivel': 'Fuel',
@@ -3051,6 +3055,8 @@ const es: Record<ChaveTraducao, string> = {
   'empresa.financeiro.despesaRemovida': 'Gasto eliminado.',
   'empresa.financeiro.despesaInvalida': 'Completa descripción, valor y fecha.',
   'empresa.financeiro.despesaErro': 'No se pudo guardar el gasto.',
+  'empresa.financeiro.avisoTabelaAusente':
+    'Guardado en este dispositivo. Falta company_expenses en Supabase — aplica la migration 20261201020000_vinculos_motorista_e_despesas.sql.',
   'empresa.financeiro.semDespesas': 'Ningún gasto en este período.',
   'empresa.financeiro.semLancamentos': 'Ningún reparto en este período.',
   'empresa.financeiro.cat.combustivel': 'Combustible',

@@ -6,7 +6,7 @@ A plataforma capta clientes, distribui solicitações para empresas parceiras e 
 
 ## Estado atual — 01/12/2026
 
-- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.153**.
+- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.154**.
 - **Produção web:** projeto Vercel **`jemani`** → [jemani.vercel.app](https://jemani.vercel.app) (único projeto ligado ao repo).
 - **Login:** tela com Jemani → Apple → Google → Continuar com e-mail (Apple/Google ainda placeholder) + Política de privacidade / Termos de uso.
 - **Cliente (nav):** 5 botões — Início, Agendamento, Reservar, Alertas, Perfil. Histórico fica **dentro do Agendamento** (ativas e viagens anteriores separadas).
@@ -21,7 +21,7 @@ A plataforma capta clientes, distribui solicitações para empresas parceiras e 
 - **Fonte de verdade:** Supabase (corridas, ofertas, GPS, frota, turnos, mensagens, notificações, comissões, vínculos motorista–veículo, despesas da empresa).
 - **Push nativo (APK):** FCM via Capacitor; tokens em `device_push_tokens`; envio só no INSERT de `notifications`. Setup: [`docs/PUSH-NATIVO.md`](docs/PUSH-NATIVO.md).
 - **E-mails de oferta:** guia de DNS, Resend, Supabase e automação em [`docs/EMAILS-OFERTAS.md`](docs/EMAILS-OFERTAS.md).
-- **Migration pendente na nuvem (se ainda não aplicada):** `supabase/migrations/20261201020000_vinculos_motorista_e_despesas.sql` (`driver_vehicles`, `company_expenses`).
+- **Migration pendente na nuvem (se ainda não aplicada):** `supabase/migrations/20261201020000_vinculos_motorista_e_despesas.sql` (`driver_vehicles`, `company_expenses`) — passo a passo em [`docs/MIGRATION-DESPESAS.md`](docs/MIGRATION-DESPESAS.md).
 
 Histórico completo: [`CHANGELOG.md`](CHANGELOG.md).
 

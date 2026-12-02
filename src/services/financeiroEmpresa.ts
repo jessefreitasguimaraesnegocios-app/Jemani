@@ -1,4 +1,4 @@
-import type { Comissao, CategoriaDespesaEmpresa, DespesaEmpresa } from '@/types'
+import type { Comissao, CategoriaDespesaEmpresa, DespesaEmpresa, Viagem } from '@/types'
 
 export type PeriodoFinanceiroEmpresa = 'mes' | 'trimestre' | 'ano' | 'tudo'
 
@@ -64,6 +64,44 @@ export function agruparDespesasPorCategoria(
   return [...mapa.entries()]
     .map(([categoria, valor]) => ({ categoria, valor }))
     .sort((a, b) => b.valor - a.valor)
+}
+
+/** Repasses a partir de corridas finalizadas quando a tabela commissions ainda não veio. */
+export function comissoesDasViagensFinalizadas(
+  viagens: Viagem[],
+  empresaId: string,
+): Comissao[] {
+  return viagens
+    .filter(
+      (v) =>
+        v.empresa_id === empresaId &&
+        v.status === 'viagem_finalizada' &&
+        v.payment_status === 'paid' &&
+        Number(v.valor_empresa) > 0,
+    )
+    .map((v) => ({
+      id: `repasse-${v.id}`,
+      viagem_id: v.id,
+      empresa_id: empresaId,
+      valor_viagem: Number(v.preco_total) || 0,
+      percentual: Number(v.comissao_percentual) || 0,
+      valor_plataforma: Number(v.valor_plataforma) || 0,
+      valor_empresa: Number(v.valor_empresa) || 0,
+      created_at: v.finalizado_em || v.updated_at || v.created_at,
+    }))
+}
+
+export function fundirComissoesComViagens(
+  comissoes: Comissao[],
+  viagens: Viagem[],
+  empresaId: string,
+): Comissao[] {
+  const daEmpresa = comissoes.filter((c) => c.empresa_id === empresaId)
+  const mapa = new Map(daEmpresa.map((c) => [c.viagem_id, c]))
+  for (const derivada of comissoesDasViagensFinalizadas(viagens, empresaId)) {
+    if (!mapa.has(derivada.viagem_id)) mapa.set(derivada.viagem_id, derivada)
+  }
+  return [...mapa.values()].sort((a, b) => b.created_at.localeCompare(a.created_at))
 }
 
 export function resumoFinanceiroEmpresa(params: {

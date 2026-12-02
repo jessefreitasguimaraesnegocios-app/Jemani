@@ -21,6 +21,7 @@ Registro das mudanças do Jemani.
 
 - Clique em **Simular pagamento** deixava a reserva em “aguardando pagamento” quando a Edge exigia secret `=== true` e falhava no servidor.
 - Cliente não recebia alerta **Pagamento confirmado** após Simular pagamento / Stripe (quando a nuvem já tinha criado ofertas).
+- Empresa → Financeiro: despesas sumiam no reload (partialize/merge zeravam no modo nuvem); agora persistem localmente, sobem para `company_expenses` quando a tabela existe, e KPIs/repasses usam também corridas finalizadas.
 
 ## [2026-11-30]
 

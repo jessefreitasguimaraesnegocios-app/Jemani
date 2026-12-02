@@ -226,7 +226,8 @@ html[data-tema='escuro'] .emp-fin-periodo--ativo {
 
 .emp-fin-vazio,
 .emp-fin-erro,
-.emp-fin-ok {
+.emp-fin-ok,
+.emp-fin-aviso {
   margin: 0;
   font-size: 0.85rem;
 }
@@ -241,4 +242,8 @@ html[data-tema='escuro'] .emp-fin-periodo--ativo {
 
 .emp-fin-ok {
   color: #6bc4a6;
+}
+
+.emp-fin-aviso {
+  color: #c9a46c;
 }

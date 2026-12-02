@@ -1,13 +1,15 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { GraficoRosca } from '@/components/graficos/GraficoRosca'
 import { Sparkline } from '@/components/graficos/Sparkline'
 import { useAuth } from '@/contexts/AuthContext'
 import type { ChaveTraducao } from '@/i18n/mensagens'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import {
+  fundirComissoesComViagens,
   resumoFinanceiroEmpresa,
   type PeriodoFinanceiroEmpresa,
 } from '@/services/financeiroEmpresa'
+import { listarDespesasEmpresaNuvem } from '@/services/nuvemDespesasEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import type { CategoriaDespesaEmpresa } from '@/types'
 import { cn, formatarData, formatarMoeda } from '@/utils/format'
@@ -42,6 +44,7 @@ export function EmpresaFinanceiroPage() {
   const viagens = useDemoStore((s) => s.viagens)
   const salvarDespesaEmpresa = useDemoStore((s) => s.salvarDespesaEmpresa)
   const excluirDespesaEmpresa = useDemoStore((s) => s.excluirDespesaEmpresa)
+  const aplicarDespesasEmpresaNuvem = useDemoStore((s) => s.aplicarDespesasEmpresaNuvem)
 
   const [periodo, setPeriodo] = useState<PeriodoFinanceiroEmpresa>('mes')
   const [categoria, setCategoria] = useState<CategoriaDespesaEmpresa>('combustivel')
@@ -50,11 +53,27 @@ export function EmpresaFinanceiroPage() {
   const [data, setData] = useState(() => new Date().toISOString().slice(0, 10))
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
+  const [aviso, setAviso] = useState('')
   const [salvando, setSalvando] = useState(false)
 
+  useEffect(() => {
+    if (!empresa?.id) return
+    let ativo = true
+    void listarDespesasEmpresaNuvem(empresa.id).then((lista) => {
+      if (!ativo || !lista.length) return
+      aplicarDespesasEmpresaNuvem(lista)
+    })
+    return () => {
+      ativo = false
+    }
+  }, [empresa?.id, aplicarDespesasEmpresaNuvem])
+
   const comissoes = useMemo(
-    () => todasComissoes.filter((c) => c.empresa_id === empresa?.id),
-    [todasComissoes, empresa?.id],
+    () =>
+      empresa?.id
+        ? fundirComissoesComViagens(todasComissoes, viagens, empresa.id)
+        : [],
+    [todasComissoes, viagens, empresa?.id],
   )
   const despesas = useMemo(
     () => todasDespesas.filter((d) => d.empresa_id === empresa?.id),
@@ -83,13 +102,15 @@ export function EmpresaFinanceiroPage() {
     if (!descricao.trim() || !Number.isFinite(valorNum) || valorNum <= 0 || !data) {
       setErro(t('empresa.financeiro.despesaInvalida'))
       setOk('')
+      setAviso('')
       return
     }
     setSalvando(true)
     setErro('')
     setOk('')
+    setAviso('')
     try {
-      await salvarDespesaEmpresa({
+      const { avisoNuvem } = await salvarDespesaEmpresa({
         empresa_id: empresa.id,
         categoria,
         descricao: descricao.trim(),
@@ -99,6 +120,7 @@ export function EmpresaFinanceiroPage() {
       setDescricao('')
       setValor('')
       setOk(t('empresa.financeiro.despesaSalva'))
+      if (avisoNuvem) setAviso(t('empresa.financeiro.avisoTabelaAusente'))
     } catch (err) {
       setErro(err instanceof Error ? err.message : t('empresa.financeiro.despesaErro'))
     } finally {
@@ -109,9 +131,11 @@ export function EmpresaFinanceiroPage() {
   async function aoExcluir(id: string) {
     setErro('')
     setOk('')
+    setAviso('')
     try {
-      await excluirDespesaEmpresa(id)
+      const { avisoNuvem } = await excluirDespesaEmpresa(id)
       setOk(t('empresa.financeiro.despesaRemovida'))
+      if (avisoNuvem) setAviso(t('empresa.financeiro.avisoTabelaAusente'))
     } catch (err) {
       setErro(err instanceof Error ? err.message : t('empresa.financeiro.despesaErro'))
     }
@@ -243,6 +267,7 @@ export function EmpresaFinanceiroPage() {
             </button>
             {erro && <p className="emp-fin-erro">{erro}</p>}
             {ok && <p className="emp-fin-ok">{ok}</p>}
+            {aviso && <p className="emp-fin-aviso">{aviso}</p>}
           </form>
         </section>
       </div>

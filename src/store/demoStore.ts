@@ -351,8 +351,8 @@ interface EstadoDemo {
   }) => Promise<VinculoMotoristaVeiculo | null>
   salvarDespesaEmpresa: (
     dados: Omit<DespesaEmpresa, 'id' | 'created_at' | 'updated_at'> & { id?: string },
-  ) => Promise<DespesaEmpresa>
-  excluirDespesaEmpresa: (id: string) => Promise<void>
+  ) => Promise<{ despesa: DespesaEmpresa; avisoNuvem?: string }>
+  excluirDespesaEmpresa: (id: string) => Promise<{ avisoNuvem?: string }>
   solicitarFinalizacao: (viagemId: string) => { ok: boolean; mensagem: string }
   confirmarFinalizacao: (viagemId: string, usuarioId: string, confirmado: boolean) => Viagem
   cancelarViagem: (viagemId: string, usuarioId: string, motivo: string) => Viagem
@@ -4611,15 +4611,17 @@ export const useDemoStore = create<EstadoDemo>()(
           set((s) => ({
             despesasEmpresa: s.despesasEmpresa.map((d) => (d.id === atual.id ? atualizada : d)),
           }))
-          try {
-            await gravarDespesaEmpresaNuvem(atualizada)
-          } catch (err) {
+          const remoto = await gravarDespesaEmpresaNuvem(atualizada)
+          if (!remoto.ok && !remoto.tabelaAusente) {
             set((s) => ({
               despesasEmpresa: s.despesasEmpresa.map((d) => (d.id === atual.id ? atual : d)),
             }))
-            throw err instanceof Error ? err : new Error('Não foi possível salvar a despesa.')
+            throw new Error(remoto.mensagem || 'Não foi possível salvar a despesa.')
           }
-          return atualizada
+          return {
+            despesa: atualizada,
+            avisoNuvem: !remoto.ok && remoto.tabelaAusente ? remoto.mensagem : undefined,
+          }
         }
         const nova: DespesaEmpresa = {
           id: gerarId(),
@@ -4634,36 +4636,40 @@ export const useDemoStore = create<EstadoDemo>()(
           updated_at: agora,
         }
         set((s) => ({ despesasEmpresa: [nova, ...s.despesasEmpresa] }))
-        try {
-          await gravarDespesaEmpresaNuvem(nova)
-        } catch (err) {
+        const remoto = await gravarDespesaEmpresaNuvem(nova)
+        if (!remoto.ok && !remoto.tabelaAusente) {
           set((s) => ({
             despesasEmpresa: s.despesasEmpresa.filter((d) => d.id !== nova.id),
           }))
-          throw err instanceof Error ? err : new Error('Não foi possível salvar a despesa.')
+          throw new Error(remoto.mensagem || 'Não foi possível salvar a despesa.')
         }
-        return nova
+        return {
+          despesa: nova,
+          avisoNuvem: !remoto.ok && remoto.tabelaAusente ? remoto.mensagem : undefined,
+        }
       },
 
       excluirDespesaEmpresa: async (id) => {
         const atual = get().despesasEmpresa.find((d) => d.id === id)
-        if (!atual) return
+        if (!atual) return {}
         set((s) => ({
           despesasEmpresa: s.despesasEmpresa.filter((d) => d.id !== id),
         }))
-        try {
-          await apagarDespesaEmpresaNuvem(id)
-        } catch (err) {
+        const remoto = await apagarDespesaEmpresaNuvem(id)
+        if (!remoto.ok && !remoto.tabelaAusente) {
           set((s) => ({
             despesasEmpresa: [atual, ...s.despesasEmpresa],
           }))
-          throw err instanceof Error ? err : new Error('Não foi possível excluir a despesa.')
+          throw new Error(remoto.mensagem || 'Não foi possível excluir a despesa.')
+        }
+        return {
+          avisoNuvem: !remoto.ok && remoto.tabelaAusente ? remoto.mensagem : undefined,
         }
       },
     }),
     {
       name: 'jemani-demo-v5',
-      version: 19,
+      version: 20,
       storage: createJSONStorage(() => storageZustandPorAba()),
       partialize: (estado): ReturnType<typeof estadoInicial> => {
         if (usarNuvemComoFonte()) {
@@ -4695,9 +4701,10 @@ export const useDemoStore = create<EstadoDemo>()(
             mensagensEmpresa: [],
             turnos: [],
             agendamentosVeiculo: [],
-            comissoes: [],
-            vinculosMotoristaVeiculo: [],
-            despesasEmpresa: [],
+            // Financeiro da empresa: cache local mesmo com nuvem (migration pode faltar).
+            comissoes: estado.comissoes ?? [],
+            vinculosMotoristaVeiculo: estado.vinculosMotoristaVeiculo ?? [],
+            despesasEmpresa: estado.despesasEmpresa ?? [],
             mensalidades: estado.mensalidades ?? [],
             planosAcessoEmpresas: estado.planosAcessoEmpresas ?? {},
             extensoesViagem: [],
@@ -4828,6 +4835,11 @@ export const useDemoStore = create<EstadoDemo>()(
             bruto?.planosAcessoEmpresas && typeof bruto.planosAcessoEmpresas === 'object'
               ? bruto.planosAcessoEmpresas
               : {}
+          const cache = bruto as {
+            comissoes?: Comissao[]
+            vinculosMotoristaVeiculo?: VinculoMotoristaVeiculo[]
+            despesasEmpresa?: DespesaEmpresa[]
+          }
           return {
             ...atual,
             sessaoId: bruto?.sessaoId ?? null,
@@ -4846,9 +4858,11 @@ export const useDemoStore = create<EstadoDemo>()(
             mensagensEmpresa: [],
             turnos: [],
             agendamentosVeiculo: [],
-            comissoes: [],
-            vinculosMotoristaVeiculo: [],
-            despesasEmpresa: [],
+            comissoes: Array.isArray(cache.comissoes) ? cache.comissoes : [],
+            vinculosMotoristaVeiculo: Array.isArray(cache.vinculosMotoristaVeiculo)
+              ? cache.vinculosMotoristaVeiculo
+              : [],
+            despesasEmpresa: Array.isArray(cache.despesasEmpresa) ? cache.despesasEmpresa : [],
             extensoesViagem: [],
             avisosHourly: [],
             convitesOferta: [],
