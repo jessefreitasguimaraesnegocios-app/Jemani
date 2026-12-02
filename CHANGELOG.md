@@ -17,6 +17,7 @@ Registro das mudanças do Jemani.
 - Empresa (Fila / badges): status `oferta_enviada` e `paid` aparecem como **Disponível**; “Oferta enviada por e-mail” fica só no admin.
 - Admin → Empresas: um único **Raio de atendimento** no formulário (Salvar empresa); removido o bloco duplicado em Gestão de status.
 - Empresa → Veículos: removido o bloco **Raio de atendimento** (fica só no admin / formulário da empresa).
+- Admin → Financeiro: painel no padrão da empresa (KPIs + sparkline, donut comissão/despesas, período Mês/Trimestre/Ano/Tudo, despesas ops e lista de repasses).
 
 ### Corrigido
 

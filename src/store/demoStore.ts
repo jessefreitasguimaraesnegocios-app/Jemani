@@ -121,6 +121,7 @@ import type {
   Comissao,
   ConfiguracaoPlataforma,
   DespesaEmpresa,
+  DespesaPlataforma,
   Empresa,
   EnderecoLocal,
   ExtensaoViagem,
@@ -230,6 +231,7 @@ interface EstadoDemo {
   comissoes: Comissao[]
   vinculosMotoristaVeiculo: VinculoMotoristaVeiculo[]
   despesasEmpresa: DespesaEmpresa[]
+  despesasPlataforma: DespesaPlataforma[]
   mensalidades: MensalidadeEmpresa[]
   /** Preferências locais de plano (sobrevivem ao refresh da nuvem). */
   planosAcessoEmpresas: Record<
@@ -353,6 +355,10 @@ interface EstadoDemo {
     dados: Omit<DespesaEmpresa, 'id' | 'created_at' | 'updated_at'> & { id?: string },
   ) => Promise<{ despesa: DespesaEmpresa; avisoNuvem?: string }>
   excluirDespesaEmpresa: (id: string) => Promise<{ avisoNuvem?: string }>
+  salvarDespesaPlataforma: (
+    dados: Omit<DespesaPlataforma, 'id' | 'created_at' | 'updated_at'> & { id?: string },
+  ) => DespesaPlataforma
+  excluirDespesaPlataforma: (id: string) => void
   solicitarFinalizacao: (viagemId: string) => { ok: boolean; mensagem: string }
   confirmarFinalizacao: (viagemId: string, usuarioId: string, confirmado: boolean) => Viagem
   cancelarViagem: (viagemId: string, usuarioId: string, motivo: string) => Viagem
@@ -4666,10 +4672,47 @@ export const useDemoStore = create<EstadoDemo>()(
           avisoNuvem: !remoto.ok && remoto.tabelaAusente ? remoto.mensagem : undefined,
         }
       },
+
+      salvarDespesaPlataforma: (dados) => {
+        const agora = agoraIso()
+        if (dados.id) {
+          const atual = get().despesasPlataforma.find((d) => d.id === dados.id)
+          if (!atual) throw new Error('Despesa não encontrada.')
+          const atualizada: DespesaPlataforma = {
+            ...atual,
+            ...dados,
+            id: atual.id,
+            updated_at: agora,
+          }
+          set((s) => ({
+            despesasPlataforma: s.despesasPlataforma.map((d) =>
+              d.id === atual.id ? atualizada : d,
+            ),
+          }))
+          return atualizada
+        }
+        const nova: DespesaPlataforma = {
+          id: gerarId(),
+          categoria: dados.categoria,
+          descricao: dados.descricao,
+          valor: Number(dados.valor) || 0,
+          data: dados.data.slice(0, 10),
+          created_at: agora,
+          updated_at: agora,
+        }
+        set((s) => ({ despesasPlataforma: [nova, ...s.despesasPlataforma] }))
+        return nova
+      },
+
+      excluirDespesaPlataforma: (id) => {
+        set((s) => ({
+          despesasPlataforma: s.despesasPlataforma.filter((d) => d.id !== id),
+        }))
+      },
     }),
     {
       name: 'jemani-demo-v5',
-      version: 20,
+      version: 21,
       storage: createJSONStorage(() => storageZustandPorAba()),
       partialize: (estado): ReturnType<typeof estadoInicial> => {
         if (usarNuvemComoFonte()) {
@@ -4705,6 +4748,7 @@ export const useDemoStore = create<EstadoDemo>()(
             comissoes: estado.comissoes ?? [],
             vinculosMotoristaVeiculo: estado.vinculosMotoristaVeiculo ?? [],
             despesasEmpresa: estado.despesasEmpresa ?? [],
+            despesasPlataforma: estado.despesasPlataforma ?? [],
             mensalidades: estado.mensalidades ?? [],
             planosAcessoEmpresas: estado.planosAcessoEmpresas ?? {},
             extensoesViagem: [],
@@ -4789,6 +4833,11 @@ export const useDemoStore = create<EstadoDemo>()(
           )
             ? (persistido as { despesasEmpresa: DespesaEmpresa[] }).despesasEmpresa
             : ((base as { despesasEmpresa?: DespesaEmpresa[] }).despesasEmpresa ?? []),
+          despesasPlataforma: Array.isArray(
+            (persistido as { despesasPlataforma?: DespesaPlataforma[] }).despesasPlataforma,
+          )
+            ? (persistido as { despesasPlataforma: DespesaPlataforma[] }).despesasPlataforma
+            : ((base as { despesasPlataforma?: DespesaPlataforma[] }).despesasPlataforma ?? []),
           regrasPreco: (base.regrasPreco ?? []).map((r) => ({
             ...r,
             preco_por_hora: Number(r.preco_por_hora ?? 0),
@@ -4839,6 +4888,7 @@ export const useDemoStore = create<EstadoDemo>()(
             comissoes?: Comissao[]
             vinculosMotoristaVeiculo?: VinculoMotoristaVeiculo[]
             despesasEmpresa?: DespesaEmpresa[]
+            despesasPlataforma?: DespesaPlataforma[]
           }
           return {
             ...atual,
@@ -4863,6 +4913,9 @@ export const useDemoStore = create<EstadoDemo>()(
               ? cache.vinculosMotoristaVeiculo
               : [],
             despesasEmpresa: Array.isArray(cache.despesasEmpresa) ? cache.despesasEmpresa : [],
+            despesasPlataforma: Array.isArray(cache.despesasPlataforma)
+              ? cache.despesasPlataforma
+              : [],
             extensoesViagem: [],
             avisosHourly: [],
             convitesOferta: [],
