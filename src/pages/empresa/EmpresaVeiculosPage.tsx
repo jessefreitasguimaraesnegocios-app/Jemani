@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { BotaoSalvar } from '@/components/BotaoSalvar'
-import { CampoRaioAtendimento } from '@/components/CampoRaioAtendimento'
 import { SeletorFotoVeiculo } from '@/components/SeletorFotoVeiculo'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
-import { raioDaEmpresa, raioInformadoValido } from '@/services/atendimentoEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import type { AgendamentoVeiculo, StatusEntidade, TipoServicoVeiculo, Veiculo } from '@/types'
 import { formatarData } from '@/utils/format'
@@ -135,7 +133,6 @@ export function EmpresaVeiculosPage() {
   const agendamentos = useDemoStore((s) => s.agendamentosVeiculo)
   const viagens = useDemoStore((s) => s.viagens)
   const salvarVeiculo = useDemoStore((s) => s.salvarVeiculo)
-  const salvarEmpresa = useDemoStore((s) => s.salvarEmpresa)
   const excluirVeiculo = useDemoStore((s) => s.excluirVeiculo)
   const agendarServicoVeiculo = useDemoStore((s) => s.agendarServicoVeiculo)
   const removerAgendamentoVeiculo = useDemoStore((s) => s.removerAgendamentoVeiculo)
@@ -146,7 +143,6 @@ export function EmpresaVeiculosPage() {
   const [capacidade, setCapacidade] = useState(4)
   const [placa, setPlaca] = useState('')
   const [motoristaFixoId, setMotoristaFixoId] = useState('')
-  const [raio, setRaio] = useState('80')
   const [fotoUrl, setFotoUrl] = useState<string | undefined>()
   const [cadastroAberto, setCadastroAberto] = useState(false)
   const [editandoId, setEditandoId] = useState<string | null>(null)
@@ -173,11 +169,6 @@ export function EmpresaVeiculosPage() {
     }
     return mapa
   }, [agendamentos, empresa])
-
-  useEffect(() => {
-    if (!empresa) return
-    setRaio(String(raioDaEmpresa(empresa)))
-  }, [empresa?.id, empresa?.raio_atendimento_km])
 
   if (!empresa) return null
 
@@ -345,25 +336,6 @@ export function EmpresaVeiculosPage() {
   return (
     <div className="animar-entrada space-y-4">
       <h1 className="fonte-display text-3xl">{t('empresa.veiculos.titulo')}</h1>
-      <div className="cartao space-y-3">
-        <CampoRaioAtendimento id="empresa-frota-raio" valor={raio} onChange={setRaio} />
-        <button
-          type="button"
-          className="btn-secundario"
-          onClick={() => {
-            if (!raioInformadoValido(raio)) {
-              setErro('Informe o raio de atendimento entre 1 e 500 km.')
-              setMsg('')
-              return
-            }
-            salvarEmpresa({ id: empresa.id, raio_atendimento_km: Number(raio) })
-            setErro('')
-            setMsg(t('raio.salvo'))
-          }}
-        >
-          {t('comum.salvar')}
-        </button>
-      </div>
       {erro && <p className="veiculo-erro">{erro}</p>}
       <div className="veiculo-lista">
         {veiculos.map((v) => (

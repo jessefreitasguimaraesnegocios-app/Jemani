@@ -16,6 +16,7 @@ Registro das mudanças do Jemani.
 - Simular pagamento: confirma na nuvem, reidrata a viagem e libera status pago / aguardando empresa. Critério de liberação alinhado ao app (`ALLOW_DEV_PAYMENT` desliga só com `false`). APK **1.0.151**.
 - Empresa (Fila / badges): status `oferta_enviada` e `paid` aparecem como **Disponível**; “Oferta enviada por e-mail” fica só no admin.
 - Admin → Empresas: um único **Raio de atendimento** no formulário (Salvar empresa); removido o bloco duplicado em Gestão de status.
+- Empresa → Veículos: removido o bloco **Raio de atendimento** (fica só no admin / formulário da empresa).
 
 ### Corrigido
 
