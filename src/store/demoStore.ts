@@ -606,6 +606,24 @@ function notificar(
   void gravarNotificacaoNuvem(n)
 }
 
+/** Alerta do cliente após pagamento (simulado ou Stripe). Idempotente por título+viagem. */
+function avisarClientePagamentoConfirmado(
+  set: (fn: (s: EstadoDemo) => Partial<EstadoDemo>) => void,
+  get: () => EstadoDemo,
+  viagem: Pick<Viagem, 'id' | 'codigo' | 'cliente_id'>,
+) {
+  if (!viagem.cliente_id) return
+  notificar(
+    set,
+    get,
+    viagem.cliente_id,
+    'Pagamento confirmado',
+    `Sua viagem ${viagem.codigo} foi paga e enviada às empresas parceiras.`,
+    'status',
+    viagem.id,
+  )
+}
+
 function registrarHistorico(
   set: (fn: (s: EstadoDemo) => Partial<EstadoDemo>) => void,
   get: () => EstadoDemo,
@@ -1594,6 +1612,7 @@ export const useDemoStore = create<EstadoDemo>()(
         const viagem = state.viagens.find((v) => v.id === viagemId)
         if (!viagem) throw new Error('Viagem não encontrada')
         if (viagem.payment_status === 'paid') {
+          avisarClientePagamentoConfirmado(set, get, viagem)
           try {
             get().iniciarDistribuicaoAposPagamento(viagemId)
           } catch {
@@ -1688,6 +1707,7 @@ export const useDemoStore = create<EstadoDemo>()(
         }))
 
         registrarHistorico(set, get, viagemId, 'pending_payment', 'paid', usuarioId, 'DEV simulado')
+        avisarClientePagamentoConfirmado(set, get, viagemPaga)
         // Offertas: edge já criou na nuvem; completa/mescla no store local sem regravar payment_status.
         try {
           get().iniciarDistribuicaoAposPagamento(viagemId)
@@ -1706,6 +1726,7 @@ export const useDemoStore = create<EstadoDemo>()(
         const viagem = state.viagens.find((v) => v.id === viagemId)
         if (!viagem) throw new Error('Viagem não encontrada')
         if (viagem.payment_status === 'paid') {
+          avisarClientePagamentoConfirmado(set, get, viagem)
           try {
             get().iniciarDistribuicaoAposPagamento(viagemId)
           } catch (erro) {
@@ -1769,6 +1790,7 @@ export const useDemoStore = create<EstadoDemo>()(
           usuarioId,
           'Stripe Checkout',
         )
+        avisarClientePagamentoConfirmado(set, get, viagemPaga)
         try {
           get().iniciarDistribuicaoAposPagamento(viagemId)
         } catch (erro) {
@@ -1797,6 +1819,7 @@ export const useDemoStore = create<EstadoDemo>()(
 
         const ofertasDaViagem = state.atribuicoes.filter((a) => a.viagem_id === viagemId)
         if (ofertasDaViagem.length > 0) {
+          avisarClientePagamentoConfirmado(set, get, viagem)
           if (
             viagem.status === 'paid' ||
             viagem.status === 'pending_payment' ||
@@ -1875,6 +1898,7 @@ export const useDemoStore = create<EstadoDemo>()(
           registrarHistorico(set, get, viagemId, viagem.status, 'aguardando_empresa')
           void gravarViagemNuvem(atualizada)
           void get().completarOfertasComNuvem(viagemId)
+          avisarClientePagamentoConfirmado(set, get, viagem)
           notificar(
             set,
             get,
@@ -1936,15 +1960,7 @@ export const useDemoStore = create<EstadoDemo>()(
           )
         }
 
-        notificar(
-          set,
-          get,
-          viagem.cliente_id,
-          'Pagamento confirmado',
-          `Sua viagem ${viagem.codigo} foi enviada às empresas mais próximas.`,
-          'status',
-          viagemId,
-        )
+        avisarClientePagamentoConfirmado(set, get, viagem)
 
         void get().completarOfertasComNuvem(viagemId)
         return atualizada
@@ -3863,6 +3879,8 @@ export const useDemoStore = create<EstadoDemo>()(
         const atual = get().viagens.find((v) => v.id === viagem.id)
         const fundida = fundirViagemNuvem(atual, viagem)
         const statusMudou = !atual || atual.status !== fundida.status
+        const pagouAgora =
+          fundida.payment_status === 'paid' && atual?.payment_status !== 'paid'
         if (atual && nuvemEstaAtrasada(atual, viagem)) {
           void gravarViagemNuvem(fundida)
         }
@@ -3872,6 +3890,10 @@ export const useDemoStore = create<EstadoDemo>()(
             ? get().viagens.map((v) => (v.id === viagem.id ? fundida : v))
             : [fundida, ...get().viagens],
         })
+
+        if (pagouAgora) {
+          avisarClientePagamentoConfirmado(set, get, fundida)
+        }
 
         if (!statusMudou || !atual) return
         const sessao = get().sessaoId
