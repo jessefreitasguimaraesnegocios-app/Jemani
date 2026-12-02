@@ -4,7 +4,7 @@ import { OpcoesAceiteAutomatico } from '@/components/AceiteAutomaticoEmpresa'
 import { DialogoConfirmacao } from '@/components/DialogoConfirmacao'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
-import { empresaPodeAtenderCorrida } from '@/services/atendimentoEmpresa'
+import { listarOfertasDisponiveisEmpresa } from '@/services/solicitacoesEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import { formatarData, formatarMoeda } from '@/utils/format'
 
@@ -25,31 +25,13 @@ export function EmpresaSolicitacoesPage() {
 
   if (!empresa) return <div className="cartao">{t('hist.empresaAusente')}</div>
 
-  const ofertas = (() => {
-    const vistas = new Set<string>()
-    const lista: { atribuicao: (typeof atribuicoes)[number]; viagem: (typeof viagens)[number] }[] = []
-    for (const a of atribuicoes) {
-      if (a.empresa_id !== empresa.id || a.status !== 'oferecida') continue
-      if (vistas.has(a.viagem_id)) continue
-      const viagem = viagens.find((v) => v.id === a.viagem_id)
-      if (!viagem || !['aguardando_empresa', 'oferta_enviada', 'paid'].includes(viagem.status))
-        continue
-      if (
-        !empresaPodeAtenderCorrida({
-          empresa,
-          viagem,
-          veiculos,
-          viagens,
-          agendamentos,
-        }).ok
-      ) {
-        continue
-      }
-      vistas.add(a.viagem_id)
-      lista.push({ atribuicao: a, viagem })
-    }
-    return lista
-  })()
+  const ofertas = listarOfertasDisponiveisEmpresa({
+    empresa,
+    atribuicoes,
+    viagens,
+    veiculos,
+    agendamentos,
+  })
 
   const viagemRecusando = recusandoId
     ? ofertas.find((item) => item.viagem.id === recusandoId)?.viagem
