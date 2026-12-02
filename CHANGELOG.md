@@ -15,6 +15,7 @@ Registro das mudanças do Jemani.
 - Showroom da reserva: adicional do veículo grande na mesma linha do selo Top 1; spec do meio virou **Bagageiro**. APK **1.0.149**.
 - Simular pagamento: confirma na nuvem, reidrata a viagem e libera status pago / aguardando empresa. Critério de liberação alinhado ao app (`ALLOW_DEV_PAYMENT` desliga só com `false`). APK **1.0.151**.
 - Empresa (Fila / badges): status `oferta_enviada` e `paid` aparecem como **Disponível**; “Oferta enviada por e-mail” fica só no admin.
+- Admin → Empresas: um único **Raio de atendimento** no formulário (Salvar empresa); removido o bloco duplicado em Gestão de status.
 
 ### Corrigido
 
