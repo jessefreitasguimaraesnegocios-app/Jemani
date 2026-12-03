@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import { dataIsoNoTimezone } from '@/services/reservaValidacao'
+import { contarOfertasDisponiveisEmpresa } from '@/services/solicitacoesEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import { formatarData, formatarMoeda } from '@/utils/format'
 
@@ -11,25 +12,20 @@ export function EmpresaDashboardPage() {
   const empresa = useDemoStore((s) => s.obterEmpresaDoUsuario(usuario?.id ?? ''))
   const atribuicoes = useDemoStore((s) => s.atribuicoes)
   const viagens = useDemoStore((s) => s.viagens)
+  const veiculos = useDemoStore((s) => s.veiculos)
+  const agendamentos = useDemoStore((s) => s.agendamentosVeiculo)
   const comissoes = useDemoStore((s) => s.comissoes)
   const hoje = dataIsoNoTimezone()
 
   if (!empresa) return <div className="cartao">Empresa não vinculada ao usuário.</div>
 
-  const novas = (() => {
-    const vistas = new Set<string>()
-    let total = 0
-    for (const a of atribuicoes) {
-      if (a.empresa_id !== empresa.id || a.status !== 'oferecida') continue
-      if (vistas.has(a.viagem_id)) continue
-      const viagem = viagens.find((v) => v.id === a.viagem_id)
-      if (!viagem || !['aguardando_empresa', 'oferta_enviada', 'paid'].includes(viagem.status))
-        continue
-      vistas.add(a.viagem_id)
-      total += 1
-    }
-    return total
-  })()
+  const novas = contarOfertasDisponiveisEmpresa({
+    empresa,
+    atribuicoes,
+    viagens,
+    veiculos,
+    agendamentos,
+  })
 
   const minhas = viagens.filter((v) => v.empresa_id === empresa.id)
   const hojeLista = minhas.filter(

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PlanilhaMensalCorridas } from '@/components/PlanilhaMensalCorridas'
 import { AdminFinanceiroAssinaturas } from '@/pages/admin/AdminFinanceiroAssinaturas'
+import { AdminFinanceiroPainel } from '@/pages/admin/AdminFinanceiroPainel'
 import {
   agruparPorEmpresa,
   agruparPorTipo,
@@ -22,6 +23,7 @@ import type { ChaveTraducao } from '@/i18n/mensagens'
 import { useDemoStore } from '@/store/demoStore'
 import { formatarData, formatarMoeda } from '@/utils/format'
 import './AdminFinanceiroPage.css'
+import './AdminFinanceiroPainel.css'
 
 type AbaFinanceiro = 'repasses' | 'assinaturas'
 
@@ -225,6 +227,13 @@ export function AdminFinanceiroPage() {
         <AdminFinanceiroAssinaturas />
       ) : (
         <>
+      <AdminFinanceiroPainel />
+
+      <div>
+        <h2 className="fin-detalhe-titulo">{t('admin.financeiro.detalhamentoTitulo')}</h2>
+        <p className="fin-detalhe-sub">{t('admin.financeiro.detalhamentoSub')}</p>
+      </div>
+
       <section className="cartao fin-periodo" aria-label={t('planilha.periodo')}>
         <div className="fin-periodo-linha">
           <div className="fin-periodo-campos">

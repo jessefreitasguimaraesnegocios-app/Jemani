@@ -23,9 +23,11 @@ Registro das mudanças do Jemani.
 - Empresa (Fila / badges): status `oferta_enviada` e `paid` aparecem como **Disponível**; “Oferta enviada por e-mail” fica só no admin.
 - Admin → Empresas: um único **Raio de atendimento** no formulário (Salvar empresa); removido o bloco duplicado em Gestão de status.
 - Empresa → Veículos: removido o bloco **Raio de atendimento** (fica só no admin / formulário da empresa).
+- Admin → Financeiro: painel no padrão da empresa (KPIs + sparkline, donut comissão/despesas, período Mês/Trimestre/Ano/Tudo, despesas ops e lista de repasses).
 
 ### Corrigido
 
+- Empresa → menu **Novas solicitações**: badge só conta ofertas que passam no mesmo filtro da lista (raio, categorias, veículo livre).
 - Clique em **Simular pagamento** deixava a reserva em “aguardando pagamento” quando a Edge exigia secret `=== true` e falhava no servidor.
 - Cliente não recebia alerta **Pagamento confirmado** após Simular pagamento / Stripe (quando a nuvem já tinha criado ofertas).
 - Empresa → Financeiro: despesas sumiam no reload (partialize/merge zeravam no modo nuvem); agora persistem localmente, sobem para `company_expenses` quando a tabela existe, e KPIs/repasses usam também corridas finalizadas.

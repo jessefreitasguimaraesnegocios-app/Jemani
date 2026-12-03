@@ -9,6 +9,7 @@ import type {
   Comissao,
   ConfiguracaoPlataforma,
   DespesaEmpresa,
+  DespesaPlataforma,
   Empresa,
   ExtensaoViagem,
   HistoricoDistribuicao,
@@ -475,6 +476,7 @@ export function criarDadosIniciais(): {
   comissoes: Comissao[]
   vinculosMotoristaVeiculo: VinculoMotoristaVeiculo[]
   despesasEmpresa: DespesaEmpresa[]
+  despesasPlataforma: DespesaPlataforma[]
   notificacoes: Notificacao[]
   avaliacoes: Avaliacao[]
   distribuicoes: HistoricoDistribuicao[]
@@ -1278,6 +1280,7 @@ export function criarDadosIniciais(): {
     comissoes,
     vinculosMotoristaVeiculo,
     despesasEmpresa,
+    despesasPlataforma: [],
     notificacoes: [
       {
         id: 'cccccccc-cccc-cccc-cccc-cccccccccc01',

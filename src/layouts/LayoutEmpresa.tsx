@@ -17,6 +17,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { usarAvisoDoSistema } from '@/hooks/usarAvisoDoSistema'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import type { ChaveTraducao } from '@/i18n/mensagens'
+import { contarOfertasDisponiveisEmpresa } from '@/services/solicitacoesEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import { cn } from '@/utils/format'
 import './LayoutEmpresa.css'
@@ -40,26 +41,6 @@ const links: Array<{ to: string; chave: ChaveTraducao; icon: typeof Car; end?: b
   { to: '/empresa/configuracao', chave: 'nav.empresa.configuracao', icon: Settings },
 ]
 
-function contarSolicitacoesEmpresa(
-  empresaId: string,
-  atribuicoes: ReturnType<typeof useDemoStore.getState>['atribuicoes'],
-  viagens: ReturnType<typeof useDemoStore.getState>['viagens'],
-) {
-  const vistas = new Set<string>()
-  let total = 0
-  for (const a of atribuicoes) {
-    if (a.empresa_id !== empresaId || a.status !== 'oferecida') continue
-    if (vistas.has(a.viagem_id)) continue
-    const viagem = viagens.find((v) => v.id === a.viagem_id)
-    if (!viagem || !['aguardando_empresa', 'oferta_enviada', 'paid'].includes(viagem.status)) {
-      continue
-    }
-    vistas.add(a.viagem_id)
-    total += 1
-  }
-  return total
-}
-
 export function LayoutEmpresa() {
   const { usuario, sair } = useAuth()
   usarAvisoDoSistema(usuario?.id)
@@ -69,11 +50,22 @@ export function LayoutEmpresa() {
   const empresa = useDemoStore((s) => s.obterEmpresaDoUsuario(usuario?.id ?? ''))
   const atribuicoes = useDemoStore((s) => s.atribuicoes)
   const viagens = useDemoStore((s) => s.viagens)
+  const veiculos = useDemoStore((s) => s.veiculos)
+  const agendamentos = useDemoStore((s) => s.agendamentosVeiculo)
   const aoVivo = caminho.pathname.startsWith('/empresa/ao-vivo')
   const [aoVivoMontado, setAoVivoMontado] = useState(aoVivo)
   const qtdSolicitacoes = useMemo(
-    () => (empresa ? contarSolicitacoesEmpresa(empresa.id, atribuicoes, viagens) : 0),
-    [empresa, atribuicoes, viagens],
+    () =>
+      empresa
+        ? contarOfertasDisponiveisEmpresa({
+            empresa,
+            atribuicoes,
+            viagens,
+            veiculos,
+            agendamentos,
+          })
+        : 0,
+    [empresa, atribuicoes, viagens, veiculos, agendamentos],
   )
 
   useEffect(() => {

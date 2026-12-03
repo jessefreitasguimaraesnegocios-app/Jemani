@@ -1,6 +1,13 @@
+import {
+  filtrarPorPeriodoData,
+  montarSerieDiaria,
+  type PeriodoFinanceiroEmpresa,
+} from '@/services/financeiroEmpresa'
 import type {
+  CategoriaDespesaPlataforma,
   CategoriaVeiculo,
   Comissao,
+  DespesaPlataforma,
   Empresa,
   Pagamento,
   StatusPagamento,
@@ -373,4 +380,93 @@ export function listarTiposPresentes(lancamentos: LancamentoFinanceiro[]): Statu
   const set = new Set<StatusPagamento>()
   for (const item of lancamentos) set.add(item.pagamento.status)
   return [...set]
+}
+
+/** Junta commissions da nuvem com corridas finalizadas (visão global do admin). */
+export function fundirComissoesGlobais(comissoes: Comissao[], viagens: Viagem[]): Comissao[] {
+  const mapa = new Map(comissoes.map((c) => [c.viagem_id, c]))
+  for (const v of viagens) {
+    if (mapa.has(v.id)) continue
+    if (v.status !== 'viagem_finalizada' || v.payment_status !== 'paid') continue
+    if (!v.empresa_id) continue
+    const valorEmpresa = Number(v.valor_empresa) || 0
+    const valorPlataforma = Number(v.valor_plataforma) || 0
+    if (valorEmpresa <= 0 && valorPlataforma <= 0) continue
+    mapa.set(v.id, {
+      id: `repasse-${v.id}`,
+      viagem_id: v.id,
+      empresa_id: v.empresa_id,
+      valor_viagem: Number(v.preco_total) || 0,
+      percentual: Number(v.comissao_percentual) || 0,
+      valor_plataforma: valorPlataforma,
+      valor_empresa: valorEmpresa,
+      created_at: v.finalizado_em || v.updated_at || v.created_at,
+    })
+  }
+  return [...mapa.values()].sort((a, b) => b.created_at.localeCompare(a.created_at))
+}
+
+export function agruparDespesasPlataformaPorCategoria(
+  despesas: DespesaPlataforma[],
+): Array<{ categoria: CategoriaDespesaPlataforma; valor: number }> {
+  const mapa = new Map<CategoriaDespesaPlataforma, number>()
+  for (const item of despesas) {
+    mapa.set(item.categoria, (mapa.get(item.categoria) ?? 0) + item.valor)
+  }
+  return [...mapa.entries()]
+    .map(([categoria, valor]) => ({ categoria, valor }))
+    .sort((a, b) => b.valor - a.valor)
+}
+
+export function resumoPainelAdmin(params: {
+  comissoes: Comissao[]
+  despesas: DespesaPlataforma[]
+  empresas: Empresa[]
+  periodo: PeriodoFinanceiroEmpresa
+}) {
+  const comissoes = params.comissoes.filter((c) =>
+    filtrarPorPeriodoData(c.created_at, params.periodo),
+  )
+  const despesas = params.despesas.filter((d) => filtrarPorPeriodoData(d.data, params.periodo))
+  const volume = comissoes.reduce((a, c) => a + c.valor_viagem, 0)
+  const comissao = comissoes.reduce((a, c) => a + c.valor_plataforma, 0)
+  const repasse = comissoes.reduce((a, c) => a + c.valor_empresa, 0)
+  const gasto = despesas.reduce((a, c) => a + c.valor, 0)
+  const nomes = new Map(params.empresas.map((e) => [e.id, e.nome_comercial]))
+  const porEmpresaMapa = new Map<string, number>()
+  for (const c of comissoes) {
+    porEmpresaMapa.set(c.empresa_id, (porEmpresaMapa.get(c.empresa_id) ?? 0) + c.valor_plataforma)
+  }
+  const porEmpresa = [...porEmpresaMapa.entries()]
+    .map(([empresaId, valor]) => ({
+      empresaId,
+      nome: nomes.get(empresaId) ?? empresaId.slice(0, 8),
+      valor,
+    }))
+    .sort((a, b) => b.valor - a.valor)
+
+  return {
+    comissoes,
+    despesas,
+    volume,
+    comissao,
+    repasse,
+    gasto,
+    saldo: comissao - gasto,
+    sparkVolume: montarSerieDiaria(
+      comissoes.map((c) => ({ data: c.created_at, valor: c.valor_viagem })),
+    ),
+    sparkComissao: montarSerieDiaria(
+      comissoes.map((c) => ({ data: c.created_at, valor: c.valor_plataforma })),
+    ),
+    sparkRepasse: montarSerieDiaria(
+      comissoes.map((c) => ({ data: c.created_at, valor: c.valor_empresa })),
+    ),
+    sparkSaldo: montarSerieDiaria([
+      ...comissoes.map((c) => ({ data: c.created_at, valor: c.valor_plataforma })),
+      ...despesas.map((d) => ({ data: d.data, valor: -d.valor })),
+    ]),
+    porEmpresa,
+    porCategoria: agruparDespesasPlataformaPorCategoria(despesas),
+  }
 }

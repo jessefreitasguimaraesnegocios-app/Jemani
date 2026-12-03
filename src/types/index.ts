@@ -223,6 +223,25 @@ export interface DespesaEmpresa {
   updated_at: string
 }
 
+/** Custos operacionais da plataforma (visão admin). */
+export type CategoriaDespesaPlataforma =
+  | 'marketing'
+  | 'infraestrutura'
+  | 'software'
+  | 'suporte'
+  | 'juridico'
+  | 'outros'
+
+export interface DespesaPlataforma {
+  id: string
+  categoria: CategoriaDespesaPlataforma
+  descricao: string
+  valor: number
+  data: string
+  created_at: string
+  updated_at: string
+}
+
 export interface TurnoMotorista {
   id: string
   motorista_id: string
