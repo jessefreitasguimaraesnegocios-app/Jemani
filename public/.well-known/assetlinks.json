@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.jemani.executivemobility",
+      "sha256_cert_fingerprints": [
+        "0C:D0:AC:0A:CA:7E:D0:5D:98:FE:28:BD:44:9F:71:31:9D:2E:D1:B2:B8:7D:8D:F4:F8:02:85:51:57:A3:D4:42"
+      ]
+    }
+  }
+]

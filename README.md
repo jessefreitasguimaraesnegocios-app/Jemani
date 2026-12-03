@@ -6,7 +6,7 @@ A plataforma capta clientes, distribui solicitações para empresas parceiras e 
 
 ## Estado atual — 01/12/2026
 
-- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.157**.
+- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.158**.
 - **Produção web:** projeto Vercel **`jemani`** → [jemani.vercel.app](https://jemani.vercel.app) (único projeto ligado ao repo).
 - **Login:** tela com Jemani → Apple → Google → Continuar com e-mail (Apple/Google ainda placeholder) + Política de privacidade / Termos de uso.
 - **Cliente (nav):** 5 botões — Início, Agendamento, Reservar, Alertas, Perfil. Histórico fica **dentro do Agendamento** (ativas e viagens anteriores separadas).
@@ -125,4 +125,4 @@ As migrations [reservas diretas](supabase/migrations/20261203061341_reservas_dir
 
 Use o [teste transacional com perfis fictícios](supabase/tests/reservas_diretas.sql) em uma base de teste.
 
-O Android declara o domínio `jemani.vercel.app`. Para verificar o link no aparelho, publique `/.well-known/assetlinks.json` com o pacote `com.jemani.executivemobility` e a impressão SHA-256 do certificado oficial de distribuição. No iOS, habilite Associated Domains no perfil e no target App, inclua `applinks:jemani.vercel.app` e publique `/.well-known/apple-app-site-association` com o Team ID de distribuição, o bundle ID e o caminho `/reservar/*`. Sirva ambos como JSON via HTTPS e teste tanto com o aplicativo fechado quanto aberto.
+O APK Android 1.0.158 inclui a rota de reservas diretas. O arquivo `/.well-known/assetlinks.json` associa `jemani.vercel.app` ao pacote `com.jemani.executivemobility` e ao certificado usado no APK distribuído. No iOS, habilite Associated Domains no perfil e no target App, inclua `applinks:jemani.vercel.app` e publique `/.well-known/apple-app-site-association` com o Team ID de distribuição, o bundle ID e o caminho `/reservar/*`. Sirva ambos como JSON via HTTPS e teste tanto com o aplicativo fechado quanto aberto.

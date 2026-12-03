@@ -6,7 +6,7 @@ Registro das mudanças do Jemani.
 
 - Reservas diretas por link no perfil da empresa, com destino persistido, oferta exclusiva e aceite conforme a configuração da parceira.
 - Confirmação transacional de pagamento e registro idempotente de repasse. O banco restringe a leitura de reservas diretas e registros relacionados aos perfis autorizados.
-- Migrations `20261203061341` e `20261203061347` aplicadas ao Supabase do Jemani Company. Versão web, APIs e Edge Functions publicadas. A validação nativa está pendente.
+- Migrations `20261203061341` e `20261203061347` aplicadas ao Supabase do Jemani Company. Versão web, APIs e Edge Functions publicadas. A versão Android 1.0.158 inclui reservas diretas e a configuração de Android App Links. A abertura no aparelho segue pendente de validação.
 
 ## [2026-12-01]
 
