@@ -1,5 +1,7 @@
 import { retornoReserva, urlAutenticacao } from '@/lib/linksReserva'
 import { useState, type FormEvent } from 'react'
+import { Mail, Shield } from 'lucide-react'
+import { ParceirasLogin } from '@/components/ParceirasLogin'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, rotaPorTipo } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
@@ -20,8 +22,8 @@ export function EntrarPage() {
   const retorno = retornoReserva(parametros.get('retorno'))
   const { t } = usarIdioma()
   const [etapaEmail, setEtapaEmail] = useState(false)
-  const [email, setEmail] = useState('cliente@jemani.app')
-  const [senha, setSenha] = useState(senhaDemo)
+  const [email, setEmail] = useState(modoDemo ? 'cliente@jemani.app' : '')
+  const [senha, setSenha] = useState(modoDemo ? senhaDemo : '')
   const [erro, setErro] = useState('')
   const [avisoSocial, setAvisoSocial] = useState('')
   const [carregando, setCarregando] = useState(false)
@@ -47,137 +49,154 @@ export function EntrarPage() {
   }
 
   return (
-    <div className="entrar-tela">
-      <div className="entrar-conteudo animar-entrada">
-        <Link to="/" className="entrar-marca fonte-display">
-          Jemani
-        </Link>
-
-        {!etapaEmail ? (
-          <div className="entrar-opcoes">
-            <button
-              type="button"
-              className="entrar-btn-apple"
-              onClick={() => avisarSocial('apple')}
-            >
-              <IconeApple />
-              <span>{t('entrar.apple')}</span>
-            </button>
-
-            <button
-              type="button"
-              className="entrar-btn-google"
-              onClick={() => avisarSocial('google')}
-            >
-              <IconeGoogle />
-              <span>{t('entrar.google')}</span>
-            </button>
-
-            <button
-              type="button"
-              className="entrar-btn-email"
-              onClick={() => {
-                setAvisoSocial('')
-                setEtapaEmail(true)
-              }}
-            >
-              {t('entrar.continuarEmail')}
-            </button>
-
-            {avisoSocial && <p className="entrar-aviso-social">{avisoSocial}</p>}
-
-            <p className="entrar-cadastro">
-              {t('entrar.semConta')}{' '}
-              <Link to={urlAutenticacao('/cadastrar', retorno)}>{t('entrar.cadastre')}</Link>
-            </p>
+    <main className="entrar-tela">
+      <div className="entrar-experiencia">
+        <section className="entrar-hero">
+          <img className="entrar-hero-foto" src="/images/jemani-login-la.jpg" alt="" fetchPriority="high" />
+          <div className="entrar-hero-conteudo">
+            <Link to="/" className="entrar-marca" aria-label="Jemani">
+              <span className="entrar-monograma" aria-hidden>J</span>
+              <span className="entrar-nome fonte-display">Jemani</span>
+            </Link>
+            <p className="entrar-marca-servico">{t('entrar.servico')}</p>
+            <p className="entrar-apresentacao">{t('entrar.apresentacao')}</p>
+            <ParceirasLogin modoDemo={modoDemo} />
           </div>
-        ) : (
-          <div className="entrar-cartao">
-            <button
-              type="button"
-              className="entrar-voltar"
-              onClick={() => {
-                setErro('')
-                setEtapaEmail(false)
-              }}
-            >
-              ← {t('comum.voltar')}
-            </button>
-            <h1 className="fonte-display entrar-titulo">{t('entrar.titulo')}</h1>
-            <p className="entrar-subtitulo">{t('entrar.subtitulo')}</p>
+        </section>
+        <div className="entrar-conteudo">
 
-            <form className="entrar-formulario" onSubmit={handleSubmit}>
-              <div>
-                <label className="rotulo" htmlFor="email">
-                  {t('comum.email')}
-                </label>
-                <input
-                  id="email"
-                  className="campo"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label className="rotulo" htmlFor="senha">
-                  {t('comum.senha')}
-                </label>
-                <input
-                  id="senha"
-                  className="campo"
-                  type="password"
-                  value={senha}
-                  onChange={(e) => setSenha(e.target.value)}
-                  required
-                />
-              </div>
-              {erro && <p className="entrar-erro">{erro}</p>}
-              <button type="submit" className="btn-primario w-full" disabled={carregando}>
-                {carregando ? t('entrar.entrando') : t('comum.entrar')}
+          {!etapaEmail ? (
+            <section className="entrar-opcoes" aria-labelledby="entrar-titulo">
+              <h1 id="entrar-titulo" className="entrar-titulo-acesso fonte-display">{t('entrar.titulo')}</h1>
+              <button
+                type="button"
+                className="entrar-btn-apple"
+                onClick={() => avisarSocial('apple')}
+              >
+                <IconeApple />
+                <span>{t('entrar.apple')}</span>
               </button>
-            </form>
 
-            <p className="entrar-cadastro">
-              {t('entrar.semConta')}{' '}
-              <Link to={urlAutenticacao('/cadastrar', retorno)}>{t('entrar.cadastre')}</Link>
-            </p>
+              <button
+                type="button"
+                className="entrar-btn-google"
+                onClick={() => avisarSocial('google')}
+              >
+                <IconeGoogle />
+                <span>{t('entrar.google')}</span>
+              </button>
 
-            {modoDemo && (
-              <div className="entrar-demo">
-                <p className="entrar-demo-titulo">{t('entrar.contasDemo')}</p>
-                <p className="entrar-demo-texto">
-                  {t('config.demoTexto', { senha: senhaDemo })}
-                </p>
-                <div className="entrar-demo-lista">
-                  {CONTAS_DEMO.map((c) => (
-                    <button
-                      key={c.email}
-                      type="button"
-                      className="btn-secundario w-full !justify-between !py-2 text-left text-sm"
-                      onClick={() => {
-                        setEmail(c.email)
-                        setSenha(senhaDemo)
-                      }}
-                    >
-                      <span>{t(c.chave)}</span>
-                      <span className="text-[var(--color-slate)]">{c.email}</span>
-                    </button>
-                  ))}
+              <div className="entrar-divisor" aria-hidden>{t('entrar.ou')}</div>
+              <button
+                type="button"
+                className="entrar-btn-email"
+                onClick={() => {
+                  setAvisoSocial('')
+                  setEtapaEmail(true)
+                }}
+              >
+                <Mail size={19} aria-hidden />
+                {t('entrar.continuarEmail')}
+              </button>
+
+              {avisoSocial && <p className="entrar-aviso-social" role="status">{avisoSocial}</p>}
+
+              <p className="entrar-cadastro">
+                {t('entrar.semConta')}{' '}
+                <Link to={urlAutenticacao('/cadastrar', retorno)}>{t('entrar.cadastre')}</Link>
+              </p>
+            </section>
+          ) : (
+            <div className="entrar-cartao">
+              <button
+                type="button"
+                className="entrar-voltar"
+                onClick={() => {
+                  setErro('')
+                  setEtapaEmail(false)
+                }}
+              >
+                ← {t('comum.voltar')}
+              </button>
+              <h1 className="fonte-display entrar-titulo">{t('entrar.titulo')}</h1>
+              <p className="entrar-subtitulo">{t('entrar.subtitulo')}</p>
+
+              <form className="entrar-formulario" onSubmit={handleSubmit}>
+                <div>
+                  <label className="rotulo" htmlFor="email">
+                    {t('comum.email')}
+                  </label>
+                  <input
+                    id="email"
+                    className="campo"
+                    type="email"
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+                <div>
+                  <label className="rotulo" htmlFor="senha">
+                    {t('comum.senha')}
+                  </label>
+                  <input
+                    id="senha"
+                    className="campo"
+                    type="password"
+                    autoComplete="current-password"
+                    value={senha}
+                    onChange={(e) => setSenha(e.target.value)}
+                    required
+                  />
+                </div>
+                {erro && <p className="entrar-erro" role="alert">{erro}</p>}
+                <button type="submit" className="btn-primario w-full" disabled={carregando}>
+                  {carregando ? t('entrar.entrando') : t('comum.entrar')}
+                </button>
+              </form>
+
+              <p className="entrar-cadastro">
+                {t('entrar.semConta')}{' '}
+                <Link to={urlAutenticacao('/cadastrar', retorno)}>{t('entrar.cadastre')}</Link>
+              </p>
+
+              {modoDemo && (
+                <div className="entrar-demo">
+                  <p className="entrar-demo-titulo">{t('entrar.contasDemo')}</p>
+                  <p className="entrar-demo-texto">
+                    {t('config.demoTexto', { senha: senhaDemo })}
+                  </p>
+                  <div className="entrar-demo-lista">
+                    {CONTAS_DEMO.map((c) => (
+                      <button
+                        key={c.email}
+                        type="button"
+                        className="btn-secundario w-full !justify-between !py-2 text-left text-sm"
+                        onClick={() => {
+                          setEmail(c.email)
+                          setSenha(senhaDemo)
+                        }}
+                      >
+                        <span>{t(c.chave)}</span>
+                        <span className="text-[var(--color-slate)]">{c.email}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <footer className="entrar-rodape">
+        <Shield size={15} aria-hidden />
         <Link to="/privacidade">{t('entrar.privacidade')}</Link>
         <span aria-hidden>·</span>
         <Link to="/termos">{t('entrar.termos')}</Link>
       </footer>
-    </div>
+    </main>
   )
 }
 

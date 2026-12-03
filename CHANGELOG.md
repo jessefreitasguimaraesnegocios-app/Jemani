@@ -4,6 +4,8 @@ Registro das mudanças do Jemani.
 
 ## [2026-12-03]
 
+- Novo login com carrossel de parceiras consultado pelo Supabase. A migration `20261203160254` expõe somente nomes comerciais das empresas elegíveis. APK **1.0.160**.
+
 - Botão **Copiar link de reservas** disponível também no Dashboard da empresa. APK **1.0.159**.
 
 - Reservas diretas por link no perfil da empresa, com destino persistido, oferta exclusiva e aceite conforme a configuração da parceira.
