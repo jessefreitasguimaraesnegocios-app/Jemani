@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { BotaoCopiarLinkReservas } from '@/components/BotaoCopiarLinkReservas'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import { dataIsoNoTimezone } from '@/services/reservaValidacao'
@@ -51,9 +52,12 @@ export function EmpresaDashboardPage() {
 
   return (
     <div className="animar-entrada space-y-6">
-      <div>
-        <h1 className="fonte-display text-3xl">{empresa.nome_comercial}</h1>
-        <p className="text-sm text-[var(--color-slate)]">Dashboard · {formatarData(hoje, locale)}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="fonte-display text-3xl">{empresa.nome_comercial}</h1>
+          <p className="text-sm text-[var(--color-slate)]">Dashboard · {formatarData(hoje, locale)}</p>
+        </div>
+        <BotaoCopiarLinkReservas empresa={empresa} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((c) =>

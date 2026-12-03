@@ -1,6 +1,6 @@
-import { origemReservas } from '@/lib/linksReserva'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { BotaoCopiarLinkReservas } from '@/components/BotaoCopiarLinkReservas'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import { iniciarOnboardingConnect, stripeCheckoutDisponivel } from '@/lib/stripeApi'
@@ -50,13 +50,7 @@ export function EmpresaPerfilPage() {
   return (
     <div className="animar-entrada space-y-4">
       <h1 className="fonte-display text-3xl">{t('empresa.perfil.titulo')}</h1>
-       {empresa.slug_reservas && empresa.status === 'ativa' && empresa.habilitada_receber && (
-        <button className="btn-secundario" onClick={async () => {
-          const link = origemReservas + '/reservar/' + empresa.slug_reservas
-          try { await navigator.clipboard.writeText(link); setMsg(t('direta.copiado')) }
-          catch { setMsg(link) }
-        }}>{t('direta.copiar')}</button>
-      )}
+      <BotaoCopiarLinkReservas empresa={empresa} />
       <div className="cartao grid gap-3 sm:grid-cols-2">
         <Campo label="Nome comercial" valor={empresa.nome_comercial} />
         <Campo label="Razão social" valor={empresa.razao_social} />
