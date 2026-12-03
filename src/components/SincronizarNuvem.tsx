@@ -71,7 +71,6 @@ import { gerarId } from '@/utils/format'
 
 export function SincronizarNuvem() {
   const { usuario } = useAuth()
-  const ativoRef = useRef(true)
   const puxandoRef = useRef(false)
   const ultimaViagemSyncRef = useRef<string | null>(null)
   const ultimoCatalogoRef = useRef(0)
@@ -81,7 +80,11 @@ export function SincronizarNuvem() {
   useEffect(() => {
     if (!usuario) return
     const sessao = usuario
-    ativoRef.current = true
+    let ativo = true
+    const sessaoAtual = () => ativo && useDemoStore.getState().sessaoId === sessao.id
+    viagemRecebidaEm.current.clear()
+    ultimoCatalogoRef.current = 0
+    ultimaOperacaoRef.current = 0
     puxandoRef.current = false
     ultimaViagemSyncRef.current = null
     let relogio = 0
@@ -102,7 +105,7 @@ export function SincronizarNuvem() {
         listarConfiguracoesNuvem(),
         listarEmpresasNuvem(),
       ])
-      if (!ativoRef.current) return
+      if (!sessaoAtual()) return
       store().aplicarCategoriasNuvem(categorias)
       store().aplicarRegrasPrecoNuvem(regras)
       store().aplicarConfiguracoesNuvem(configs)
@@ -110,7 +113,7 @@ export function SincronizarNuvem() {
       // Não empurra seed/local → nuvem automaticamente (evita poluir o catálogo).
       if (sessao.tipo === 'admin' || sessao.tipo === 'empresa') {
         const comissoes = await listarComissoesNuvem()
-        if (ativoRef.current && comissoes.length) store().aplicarComissoesNuvem(comissoes)
+        if (sessaoAtual() && comissoes.length) store().aplicarComissoesNuvem(comissoes)
       }
       if (sessao.tipo === 'empresa') {
         const empresa = store().obterEmpresaDoUsuario(sessao.id)
@@ -118,7 +121,7 @@ export function SincronizarNuvem() {
           listarVinculosMotoristaNuvem(empresa?.id),
           listarDespesasEmpresaNuvem(empresa?.id),
         ])
-        if (!ativoRef.current) return
+        if (!sessaoAtual()) return
         if (vinculos.length) store().aplicarVinculosMotoristaNuvem(vinculos)
         if (despesas.length) store().aplicarDespesasEmpresaNuvem(despesas)
       }
@@ -126,7 +129,7 @@ export function SincronizarNuvem() {
 
     async function puxarPerfisEFotos(viagensAgora: Viagem[]) {
       const meuPerfil = await refrescarMeuPerfilNuvem(sessao.id)
-      if (!ativoRef.current) return
+      if (!sessaoAtual()) return
       if (meuPerfil) store().aplicarPerfisNuvem([meuPerfil])
 
       const idsCliente = [...new Set(viagensAgora.map((v) => v.cliente_id).filter(Boolean))]
@@ -142,7 +145,7 @@ export function SincronizarNuvem() {
           garantirFotosFrotaNoCatalogo(),
           listarVeiculosNuvem(),
         ])
-        if (!ativoRef.current) return
+        if (!sessaoAtual()) return
         store().substituirClientesNuvem(clientes)
         store().aplicarMotoristasNuvem(motoristas, { substituirTodos: true })
         store().substituirCatalogoFotosVeiculo(catalogo)
@@ -157,7 +160,7 @@ export function SincronizarNuvem() {
           listarCatalogoFotosVeiculo(),
           listarVeiculosNuvem(),
         ])
-        if (!ativoRef.current) return
+        if (!sessaoAtual()) return
         store().aplicarMotoristasNuvem(
           motoristas,
           empresa ? { substituirEmpresaId: empresa.id } : undefined,
@@ -176,7 +179,7 @@ export function SincronizarNuvem() {
           }),
           buscarPerfisNuvem(idsCliente),
         ])
-        if (!ativoRef.current) return
+        if (!sessaoAtual()) return
         store().aplicarMotoristasNuvem(motoristas)
         store().aplicarPerfisNuvem(clientes)
         return
@@ -189,7 +192,7 @@ export function SincronizarNuvem() {
             : Promise.resolve([]),
           listarVeiculosNuvem(),
         ])
-        if (!ativoRef.current) return
+        if (!sessaoAtual()) return
         if (motoristas.length) store().aplicarMotoristasNuvem(motoristas)
         store().aplicarVeiculosNuvem(frota)
       }
@@ -200,13 +203,13 @@ export function SincronizarNuvem() {
       completo?: boolean
       comCatalogo?: boolean
     } = {}) {
-      if (!ativoRef.current) return
+      if (!sessaoAtual()) return
       if (document.visibilityState !== 'visible') return
       if (puxandoRef.current) return
       puxandoRef.current = true
       try {
         const desde =
-          !opcoes.completo && ultimaViagemSyncRef.current
+          !opcoes.completo && !store().viagens.some((v) => v.canal_reserva === 'direta') && ultimaViagemSyncRef.current
             ? ultimaViagemSyncRef.current
             : undefined
         const agoraMs = Date.now()
@@ -238,22 +241,12 @@ export function SincronizarNuvem() {
           pedirOperacao ? listarAvaliacoesNuvem() : Promise.resolve([]),
           listarNotificacoesNuvem(),
         ])
-        if (!ativoRef.current) return
+        if (!sessaoAtual()) return
         if (viagensAgora == null || ofertasAgora == null) {
           console.warn('Sync de corridas adiado: falha ao listar — mantendo store local')
-        } else if (usarNuvemComoFonte() && opcoes.completo) {
-          // Evita apagar corridas ativas se o select voltar vazio por RLS/timing.
-          const locaisAtivas = store().viagens.some(
-            (v) =>
-              v.payment_status === 'paid' ||
-              ['aguardando_empresa', 'oferta_enviada', 'pending_payment'].includes(v.status),
-          )
-          if (viagensAgora.length === 0 && locaisAtivas) {
-            console.warn('Sync completo ignorado: nuvem vazia com corridas locais ativas')
-          } else {
-            store().substituirViagensNuvem(viagensAgora)
-            store().substituirOfertasNuvem(ofertasAgora)
-          }
+        } else if (usarNuvemComoFonte() && !desde) {
+          store().substituirViagensNuvem(viagensAgora)
+          store().substituirOfertasNuvem(ofertasAgora)
         } else {
           for (const viagem of viagensAgora) store().aplicarViagemNuvem(viagem, true)
           for (const oferta of ofertasAgora) store().aplicarOfertaNuvem(oferta, true)
@@ -273,7 +266,7 @@ export function SincronizarNuvem() {
         if (pedirCatalogo) {
           await puxarCatalogoPlataforma()
           ultimoCatalogoRef.current = Date.now()
-          if (!ativoRef.current) return
+          if (!sessaoAtual()) return
         }
         if ((opcoes.comPerfis || pedirCatalogo) && viagensAgora != null) {
           await puxarPerfisEFotos(viagensAgora)
@@ -287,7 +280,7 @@ export function SincronizarNuvem() {
       const senha = store().senhas[sessao.email]
       // Sem senha em memória (não persistimos): valida/renova JWT; com senha, reentra se preciso.
       const entrou = await garantirSessaoNuvem(sessao.email, senha ?? '')
-      if (!ativoRef.current) return
+      if (!sessaoAtual()) return
       if (!entrou) {
         if (usarNuvemComoFonte()) {
           console.warn('Sincronização pausada: sem sessão Auth válida no Supabase')
@@ -317,21 +310,12 @@ export function SincronizarNuvem() {
         listarExtensoesNuvem(),
         listarAvaliacoesNuvem(),
       ])
-      if (!ativoRef.current) return
+      if (!sessaoAtual()) return
       if (viagens == null || ofertas == null) {
         console.warn('Sync inicial de corridas: falha ao listar viagens/ofertas — mantendo store local')
       } else if (usarNuvemComoFonte()) {
-        const locaisAtivas = store().viagens.some(
-          (v) =>
-            v.payment_status === 'paid' ||
-            ['aguardando_empresa', 'oferta_enviada', 'pending_payment'].includes(v.status),
-        )
-        if (viagens.length === 0 && locaisAtivas) {
-          console.warn('Sync inicial ignorado: nuvem vazia com corridas locais ativas')
-        } else {
-          store().substituirViagensNuvem(viagens)
-          store().substituirOfertasNuvem(ofertas)
-        }
+        store().substituirViagensNuvem(viagens)
+        store().substituirOfertasNuvem(ofertas)
       } else {
         for (const viagem of viagens) store().aplicarViagemNuvem(viagem, true)
         for (const oferta of ofertas) store().aplicarOfertaNuvem(oferta, true)
@@ -347,7 +331,7 @@ export function SincronizarNuvem() {
       await puxarCatalogoPlataforma()
       ultimoCatalogoRef.current = Date.now()
       ultimaOperacaoRef.current = Date.now()
-      if (!ativoRef.current) return
+      if (!sessaoAtual()) return
       store().limparDuplicatasNuvem()
       store().limparNotificacoesExpiradas(sessao.id)
       store().retomarCorridasPagas()
@@ -406,7 +390,7 @@ export function SincronizarNuvem() {
       const viagensRemotas = viagens ?? []
       // Com nuvem como fonte, não sobe seed/local antigo — só o que já está no Supabase.
       if (!usarNuvemComoFonte() && sessao.tipo === 'cliente') {
-        const locais = store().viagens.filter((v) => v.cliente_id === sessao.id)
+        const locais = store().viagens.filter((v) => v.cliente_id === sessao.id && v.canal_reserva !== 'direta')
         const porId = new Map(viagensRemotas.map((item) => [item.id, item]))
         const paraSubir = locais.flatMap((local) => {
           const atual = store().viagens.find((v) => v.id === local.id) ?? local
@@ -429,7 +413,7 @@ export function SincronizarNuvem() {
         store().limparDuplicatasNuvem()
         const idsLocais = new Set(
           store()
-            .viagens.filter((v) => v.cliente_id === sessao.id)
+            .viagens.filter((v) => v.cliente_id === sessao.id && v.canal_reserva !== 'direta')
             .map((item) => item.id),
         )
         await gravarOfertasNuvem(
@@ -440,43 +424,46 @@ export function SincronizarNuvem() {
         )
       }
 
-      if (!ativoRef.current) return
+      if (!sessaoAtual()) return
       canalCorrida = assinarNuvem(
         (viagem) => {
+          if (!sessaoAtual()) return
           viagemRecebidaEm.current.set(viagem.id, Date.now())
           store().aplicarViagemNuvem(viagem, false)
         },
-        (oferta) => store().aplicarOfertaNuvem(oferta, false),
+        (oferta) => sessaoAtual() && store().aplicarOfertaNuvem(oferta, false),
         sessao.id,
       )
       canalOperacao = assinarOperacao(
-        (mensagem) => store().aplicarMensagemNuvem(mensagem, false),
-        (turno) => store().aplicarTurnoNuvem(turno),
-        (item) => store().aplicarAgendamentoNuvem(item, false),
-        (id) => store().removerAgendamentoNuvem(id),
+        (mensagem) => sessaoAtual() && store().aplicarMensagemNuvem(mensagem, false),
+        (turno) => sessaoAtual() && store().aplicarTurnoNuvem(turno),
+        (item) => sessaoAtual() && store().aplicarAgendamentoNuvem(item, false),
+        (id) => sessaoAtual() && store().removerAgendamentoNuvem(id),
         (item) => {
+          if (!sessaoAtual()) return
           store().aplicarHistoricoNuvem(item)
           const recente = viagemRecebidaEm.current.get(item.viagem_id) ?? 0
           if (Date.now() - recente < 4000) return
           void buscarViagemNuvem(item.viagem_id).then((viagem) => {
-            if (!ativoRef.current || !viagem) return
+            if (!sessaoAtual() || !viagem) return
             viagemRecebidaEm.current.set(viagem.id, Date.now())
             store().aplicarViagemNuvem(viagem, false)
           })
         },
       )
       canalNotificacoes = assinarNotificacoesNuvem((alerta) => {
-        if (alerta.usuario_id === sessao.id) store().aplicarNotificacaoNuvem(alerta)
+        if (sessaoAtual() && alerta.usuario_id === sessao.id) store().aplicarNotificacaoNuvem(alerta)
       }, sessao.id)
       canalExtensoes = assinarExtensoesNuvem((ext) => {
+        if (!sessaoAtual()) return
         store().aplicarExtensaoNuvem(ext)
         if (ext.status === 'pago') {
           void buscarViagemNuvem(ext.viagem_id).then((viagem) => {
-            if (ativoRef.current && viagem) store().aplicarViagemNuvem(viagem, false)
+            if (sessaoAtual() && viagem) store().aplicarViagemNuvem(viagem, false)
           })
         }
       })
-      canalAvaliacoes = assinarAvaliacoesNuvem((av) => store().aplicarAvaliacaoNuvem(av))
+      canalAvaliacoes = assinarAvaliacoesNuvem((av) => sessaoAtual() && store().aplicarAvaliacaoNuvem(av))
 
       aoVoltar = () => {
         if (document.visibilityState === 'visible') {
@@ -555,7 +542,7 @@ export function SincronizarNuvem() {
     })()
 
     return () => {
-      ativoRef.current = false
+      ativo = false
       puxandoRef.current = false
       window.clearInterval(relogio)
       if (aoVoltar) document.removeEventListener('visibilitychange', aoVoltar)

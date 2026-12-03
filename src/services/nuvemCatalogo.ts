@@ -16,11 +16,11 @@ const COLUNAS_PRECO =
 const COLUNAS_CONFIG = 'id,chave,valor,descricao,updated_at'
 
 const COLUNAS_EMPRESA =
-  'id,usuario_id,nome_comercial,razao_social,cnpj,telefone,email,cidade,endereco_base,latitude,longitude,regioes_atendidas,categorias_ids,status,habilitada_receber,avaliacao_media,comissao_percentual,stripe_account_id,plano_acesso,valor_mensalidade,raio_atendimento_km,created_at,updated_at'
+  'id,usuario_id,slug_reservas,nome_comercial,razao_social,cnpj,telefone,email,cidade,endereco_base,latitude,longitude,regioes_atendidas,categorias_ids,status,habilitada_receber,avaliacao_media,comissao_percentual,stripe_account_id,plano_acesso,valor_mensalidade,raio_atendimento_km,created_at,updated_at'
 
 /** Sem colunas opcionais (ex.: stripe_account_id / plano se migration atrasar). */
 const COLUNAS_EMPRESA_BASE =
-  'id,usuario_id,nome_comercial,razao_social,cnpj,telefone,email,cidade,endereco_base,latitude,longitude,regioes_atendidas,categorias_ids,status,habilitada_receber,avaliacao_media,comissao_percentual,created_at,updated_at'
+  'id,usuario_id,slug_reservas,nome_comercial,razao_social,cnpj,telefone,email,cidade,endereco_base,latitude,longitude,regioes_atendidas,categorias_ids,status,habilitada_receber,avaliacao_media,comissao_percentual,created_at,updated_at'
 
 /** Configurações que vivem em platform_settings (não preferência local do aparelho). */
 export const CHAVES_CONFIG_NUVEM = new Set([
@@ -100,6 +100,7 @@ function empresaDaLinha(linha: Record<string, unknown>): Empresa {
   return {
     id: String(linha.id),
     usuario_id: String(linha.usuario_id),
+    slug_reservas: linha.slug_reservas ? String(linha.slug_reservas) : undefined,
     nome_comercial: String(linha.nome_comercial),
     razao_social: String(linha.razao_social),
     cnpj: String(linha.cnpj),

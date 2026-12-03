@@ -27,7 +27,7 @@ function hostEhLoopback(host: string) {
  */
 const apiLocal = () => {
   const configurada = (import.meta.env.VITE_STRIPE_API_URL as string | undefined)?.trim()
-  if (!configurada) return ''
+  if (!configurada || import.meta.env.VITE_SUPABASE_URL) return ''
   try {
     const url = new URL(configurada)
     if (Capacitor.isNativePlatform() && hostEhLoopback(url.hostname)) {
@@ -45,37 +45,13 @@ const urlBaseSupabase = () => {
   return url.replace(/\/$/, '')
 }
 
-async function cabecalhosAuth(permitirAnon = false): Promise<Record<string, string>> {
-  const local = apiLocal()
-  if (local) {
-    return { 'Content-Type': 'application/json' }
-  }
+async function cabecalhosAuth(): Promise<Record<string, string>> {
+  if (apiLocal()) return { 'Content-Type': 'application/json' }
   const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
-  if (!anon) throw new Error('VITE_SUPABASE_ANON_KEY não configurada')
-
-  let token: string | undefined
-  if (supabase) {
-    try {
-      const { exigirSessaoAuthValida } = await import('@/services/sessaoAuth')
-      const sessao = await exigirSessaoAuthValida()
-      token = sessao.access_token
-    } catch {
-      if (!permitirAnon) {
-        throw new Error('Faça login novamente para continuar o pagamento.')
-      }
-      const { data } = await supabase.auth.getSession()
-      token = data.session?.access_token
-    }
-  }
-  if (!token && !permitirAnon) {
-    throw new Error('Faça login novamente para continuar o pagamento.')
-  }
-
-  return {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${token || anon}`,
-    apikey: anon,
-  }
+  if (!anon || !supabase) throw new Error('Supabase não configurado')
+  const { exigirSessaoAuthValida } = await import('@/services/sessaoAuth')
+  const sessao = await exigirSessaoAuthValida()
+  return { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sessao.access_token, apikey: anon }
 }
 
 function noSitePublicado() {
@@ -87,12 +63,12 @@ function noSitePublicado() {
 async function chamarFuncao<T>(
   nome: string,
   corpo: Record<string, unknown>,
-  permitirAnon = false,
 ): Promise<T> {
   const local = apiLocal()
   // Checkout e simulação de pagamento na Vercel (service role / secrets).
   // Evita depender só da Edge Function do Supabase para o botão "Simular pagamento".
-  const viaVercel = nome === 'stripe-criar-checkout' || nome === 'pagamento-simulado'
+  const noProjetoOficial = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '') === 'https://qdiocaeoevxhdsrtcahn.supabase.co'
+  const viaVercel = noProjetoOficial && (nome === 'stripe-criar-checkout' || nome === 'pagamento-simulado')
   const endpoint = local
     ? `${local}/${nome}`
     : viaVercel
@@ -104,7 +80,7 @@ async function chamarFuncao<T>(
   try {
     res = await fetch(endpoint, {
       method: 'POST',
-      headers: await cabecalhosAuth(permitirAnon),
+      headers: await cabecalhosAuth(),
       body: JSON.stringify(corpo),
     })
   } catch {
@@ -131,6 +107,7 @@ export function stripeCheckoutDisponivel(): boolean {
 }
 
 export function criarCheckoutStripe(dados: {
+  extensao_id?: string
   viagem_id: string
   codigo: string
   amount: number
@@ -141,13 +118,14 @@ export function criarCheckoutStripe(dados: {
   return chamarFuncao<{ session_id: string; url: string; amount?: number }>('stripe-criar-checkout', {
     viagem_id: dados.viagem_id,
     codigo: dados.codigo,
+    extensao_id: dados.extensao_id,
     email_cliente: dados.email_cliente,
-    // No modo teste, se a corrida ainda não está no banco, o servidor usa estes valores.
+    // O servidor local de demonstração usa estes valores; na nuvem o banco calcula o preço.
     amount: dados.amount,
     platform_fee: dados.platform_fee,
     company_amount: dados.company_amount,
     app_url: Capacitor.isNativePlatform() ? 'https://jemani.vercel.app' : urlDoApp(),
-  }, true)
+  })
 }
 
 export function verificarSessaoStripe(session_id: string, viagem_id: string) {
@@ -155,7 +133,7 @@ export function verificarSessaoStripe(session_id: string, viagem_id: string) {
     pago: boolean
     session_id: string
     payment_intent: string | null
-  }>('stripe-verificar-sessao', { session_id, viagem_id }, true)
+  }>('stripe-verificar-sessao', { session_id, viagem_id })
 }
 
 export function iniciarOnboardingConnect(dados: {
@@ -180,10 +158,10 @@ export async function marcarPagamentoSimulado(viagem_id: string) {
 }
 
 export function transferirParaEmpresa(dados: {
-  stripe_account_id: string
-  amount: number
+  stripe_account_id?: string
+  amount?: number
   viagem_id: string
-  codigo: string
+  codigo?: string
 }) {
   return chamarFuncao<{ transfer_id: string }>('stripe-transferir-empresa', {
     viagem_id: dados.viagem_id,

@@ -28,7 +28,8 @@ export function CartaoReservaCliente({
             {viagem.codigo}
             {categoria ? ` · ${categoria}` : ''}
           </p>
-          <p className="cliente-viagens-cartao-texto">{rotuloRotaCliente(viagem)}</p>
+          {viagem.canal_reserva === 'direta' && <p>{t('direta.rotulo')} · {viagem.empresa_destino_nome}</p>}
+                <p className="cliente-viagens-cartao-texto">{rotuloRotaCliente(viagem)}</p>
           <p className="cliente-viagens-cartao-texto">
             {formatarData(viagem.data_viagem, locale)} {viagem.horario} ·{' '}
             {formatarMoeda(viagem.preco_total, locale)}

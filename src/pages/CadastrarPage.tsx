@@ -1,11 +1,14 @@
+import { retornoReserva, urlAutenticacao } from '@/lib/linksReserva'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, rotaPorTipo } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
 
 export function CadastrarPage() {
   const { cadastrar } = useAuth()
   const navigate = useNavigate()
+  const [parametros] = useSearchParams()
+  const retorno = retornoReserva(parametros.get('retorno'))
   const { t } = usarIdioma()
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
@@ -20,7 +23,7 @@ export function CadastrarPage() {
     setCarregando(true)
     try {
       const usuario = await cadastrar({ nome, email, senha, telefone, tipo: 'cliente' })
-      navigate(rotaPorTipo(usuario.tipo))
+      navigate(usuario.tipo === 'cliente' && retorno ? retorno : rotaPorTipo(usuario.tipo), { replace: true })
     } catch (err) {
       setErro(err instanceof Error ? err.message : t('cadastrar.falha'))
     } finally {
@@ -88,7 +91,7 @@ export function CadastrarPage() {
         </form>
         <p className="mt-4 text-center text-sm text-[var(--color-slate)]">
           {t('cadastrar.jaTem')}{' '}
-          <Link to="/entrar" className="text-[var(--color-gold-deep)]">
+          <Link to={urlAutenticacao('/entrar', retorno)} className="text-[var(--color-gold-deep)]">
             {t('comum.entrar')}
           </Link>
         </p>

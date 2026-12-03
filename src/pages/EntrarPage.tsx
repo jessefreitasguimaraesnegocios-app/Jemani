@@ -1,5 +1,6 @@
+import { retornoReserva, urlAutenticacao } from '@/lib/linksReserva'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, rotaPorTipo } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import type { ChaveTraducao } from '@/i18n/mensagens'
@@ -15,6 +16,8 @@ const CONTAS_DEMO: Array<{ email: string; chave: ChaveTraducao }> = [
 export function EntrarPage() {
   const { entrar, modoDemo, senhaDemo } = useAuth()
   const navigate = useNavigate()
+  const [parametros] = useSearchParams()
+  const retorno = retornoReserva(parametros.get('retorno'))
   const { t } = usarIdioma()
   const [etapaEmail, setEtapaEmail] = useState(false)
   const [email, setEmail] = useState('cliente@jemani.app')
@@ -29,7 +32,7 @@ export function EntrarPage() {
     setCarregando(true)
     try {
       const usuario = await entrar(email, senha)
-      navigate(rotaPorTipo(usuario.tipo))
+      navigate(usuario.tipo === 'cliente' && retorno ? retorno : rotaPorTipo(usuario.tipo), { replace: true })
     } catch (err) {
       setErro(err instanceof Error ? err.message : t('entrar.falha'))
     } finally {
@@ -85,7 +88,7 @@ export function EntrarPage() {
 
             <p className="entrar-cadastro">
               {t('entrar.semConta')}{' '}
-              <Link to="/cadastrar">{t('entrar.cadastre')}</Link>
+              <Link to={urlAutenticacao('/cadastrar', retorno)}>{t('entrar.cadastre')}</Link>
             </p>
           </div>
         ) : (
@@ -138,7 +141,7 @@ export function EntrarPage() {
 
             <p className="entrar-cadastro">
               {t('entrar.semConta')}{' '}
-              <Link to="/cadastrar">{t('entrar.cadastre')}</Link>
+              <Link to={urlAutenticacao('/cadastrar', retorno)}>{t('entrar.cadastre')}</Link>
             </p>
 
             {modoDemo && (

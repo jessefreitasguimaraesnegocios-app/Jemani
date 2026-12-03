@@ -48,6 +48,9 @@ Deno.serve(async (req: Request) => {
     const url = Deno.env.get('SUPABASE_URL')
     const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
     const admin = url && service ? createClient(url, service) : null
+    if (!payload.viagem_id || !admin) return json({ erro: 'Reserva obrigatória' }, 400)
+    const { data: viagem } = await admin.from('trips').select('canal_reserva').eq('id',payload.viagem_id).maybeSingle()
+    if (viagem?.canal_reserva !== 'marketplace') return json({ erro: 'Envio indisponível' }, 403)
     if (payload.empresa_id) {
       if (!admin) return json({ erro: 'Supabase admin não configurado' }, 500)
       const { data: empresa, error } = await admin.from('companies')
@@ -102,7 +105,10 @@ Deno.serve(async (req: Request) => {
 
     if (payload.viagem_id && admin) {
       try {
-        if (payload.empresa_id) {
+        if (!payload.viagem_id || !admin) return json({ erro: 'Reserva obrigatória' }, 400)
+    const { data: viagem } = await admin.from('trips').select('canal_reserva').eq('id',payload.viagem_id).maybeSingle()
+    if (viagem?.canal_reserva !== 'marketplace') return json({ erro: 'Envio indisponível' }, 403)
+    if (payload.empresa_id) {
           const { error } = await admin.from('trip_assignments').upsert({
             viagem_id: payload.viagem_id,
             empresa_id: payload.empresa_id,

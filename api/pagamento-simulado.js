@@ -13,101 +13,6 @@ function simulacaoPermitida() {
   return flag !== 'false' && flag !== '0' && flag !== 'off' && flag !== 'no'
 }
 
-function distanciaKm(lat1, lng1, lat2, lng2) {
-  const r = 6371
-  const dLat = ((lat2 - lat1) * Math.PI) / 180
-  const dLng = ((lng2 - lng1) * Math.PI) / 180
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2
-  return Math.round(r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 100) / 100
-}
-
-async function distribuirOfertasAposPagamento(admin, viagemId, motivo) {
-  const { data: viagem, error: erroViagem } = await admin
-    .from('trips')
-    .select('id,categoria_id,origem_lat,origem_lng,payment_status,status,empresa_id,version,cliente_id')
-    .eq('id', viagemId)
-    .maybeSingle()
-
-  if (erroViagem) throw new Error(erroViagem.message)
-  if (!viagem) throw new Error('Viagem não encontrada')
-  if (viagem.empresa_id) {
-    return { ofertas: 0, status: String(viagem.status), ja_atribuida: true }
-  }
-
-  const agora = new Date().toISOString()
-
-  if (viagem.payment_status !== 'paid') {
-    const { error } = await admin
-      .from('trips')
-      .update({
-        status: 'paid',
-        payment_status: 'paid',
-        updated_at: agora,
-        version: Number(viagem.version ?? 1) + 1,
-      })
-      .eq('id', viagemId)
-    if (error) throw new Error(error.message)
-  }
-
-  const { data: empresas, error: erroEmpresas } = await admin.rpc('empresas_para_distribuicao', {
-    p_categoria_id: viagem.categoria_id,
-  })
-  if (erroEmpresas) throw new Error(erroEmpresas.message)
-
-  const origemLat = viagem.origem_lat != null ? Number(viagem.origem_lat) : NaN
-  const origemLng = viagem.origem_lng != null ? Number(viagem.origem_lng) : NaN
-  const lista = Array.isArray(empresas) ? empresas : []
-  const ofertas = lista.map((empresa) => {
-    const lat = empresa.latitude != null ? Number(empresa.latitude) : NaN
-    const lng = empresa.longitude != null ? Number(empresa.longitude) : NaN
-    const km =
-      Number.isFinite(origemLat) &&
-      Number.isFinite(origemLng) &&
-      Number.isFinite(lat) &&
-      Number.isFinite(lng)
-        ? distanciaKm(origemLat, origemLng, lat, lng)
-        : null
-    return {
-      viagem_id: viagemId,
-      empresa_id: String(empresa.id),
-      status: 'oferecida',
-      motivo,
-      distancia_km: km,
-      created_at: agora,
-    }
-  })
-
-  if (ofertas.length > 0) {
-    const { error: erroOfertas } = await admin.from('trip_assignments').upsert(ofertas, {
-      onConflict: 'viagem_id,empresa_id',
-    })
-    if (erroOfertas) throw new Error(erroOfertas.message)
-  }
-
-  const { data: atual } = await admin
-    .from('trips')
-    .select('version')
-    .eq('id', viagemId)
-    .maybeSingle()
-
-  const { error: erroStatus } = await admin
-    .from('trips')
-    .update({
-      status: 'aguardando_empresa',
-      payment_status: 'paid',
-      updated_at: agora,
-      version: Number(atual?.version ?? viagem.version ?? 1) + 1,
-    })
-    .eq('id', viagemId)
-  if (erroStatus) throw new Error(erroStatus.message)
-
-  return { ofertas: ofertas.length, status: 'aguardando_empresa' }
-}
-
 export default async function handler(req, res) {
   liberarCors(res)
   if (req.method === 'OPTIONS') {
@@ -167,7 +72,8 @@ export default async function handler(req, res) {
     const admin = createClient(url, service)
 
     // Valida o JWT do cliente e se ele é dono da corrida (ou admin).
-    if (auth.startsWith('Bearer ')) {
+    if (!auth.startsWith('Bearer ')) return res.status(401).json({ erro: 'Sessão obrigatória' })
+    {
       const token = auth.slice(7)
       const userClient = createClient(url, anon || service, {
         global: { headers: { Authorization: `Bearer ${token}` } },
@@ -188,9 +94,10 @@ export default async function handler(req, res) {
       }
       const { data: perfil } = await admin
         .from('profiles')
-        .select('tipo')
+        .select('tipo,ativo')
         .eq('id', userData.user.id)
         .maybeSingle()
+      if (!perfil?.ativo) return res.status(403).json({ erro: 'Perfil inativo' })
       const adminOk = perfil?.tipo === 'admin'
       if (!adminOk && viagem.cliente_id !== userData.user.id) {
         res.status(403).json({ erro: 'Sem permissão' })
@@ -202,11 +109,9 @@ export default async function handler(req, res) {
       }
     }
 
-    const resultado = await distribuirOfertasAposPagamento(
-      admin,
-      viagemId,
-      'pagamento_simulado',
-    )
+    const {data: resultado,error} = await admin.rpc('confirmar_pagamento_reserva', {
+      p_viagem_id: viagemId, p_motivo:'pagamento_simulado' })
+    if (error) throw error
 
     res.status(200).json({
       pago: true,

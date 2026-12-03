@@ -15,6 +15,13 @@ Documento gerado na auditoria de segurança. **Não contém secrets.**
 - Autocomplete de endereço prefere o proxy autenticado.
 - Simulação DEV de pagamento permanece desligada.
 
+### Reservas diretas
+
+- O slug identifica a empresa na criação da reserva. O banco persiste o canal e a empresa de destino e protege o vínculo contra alteração.
+- As políticas de acesso do Supabase restringem a reserva e seus registros relacionados ao cliente titular, à empresa autorizada, ao motorista atribuído e ao admin, conforme o papel de cada conta.
+- A confirmação transacional de pagamento é restrita à `service_role`. A oferta direta vai para o destino registrado, e o banco conserva o resultado do processamento em novas tentativas.
+- As migrations foram aplicadas em 03/12/2026. A validação após aplicação confirmou a presença das políticas, a restrição de execução da confirmação e o agendamento do aceite automático.
+
 ### Sessão por aba (navegador)
 
 No **web**, o JWT não fica mais no `localStorage` compartilhado entre abas (isso fazia login numa aba derrubar outra).

@@ -1,8 +1,11 @@
+import { modoDemoAtivo, usarNuvemComoFonte } from '@/lib/nuvemAtiva'
 import { Capacitor } from '@capacitor/core'
 import type { StateStorage } from 'zustand/middleware'
 import { obterIdAbaSessao } from '@/lib/idAbaSessao'
 
 const CAMPOS_SESSAO = new Set(['sessaoId', 'perfis', 'empresas', 'motoristas'])
+
+const CAMPOS_PRIVADOS = new Set(['comissoes', 'despesasEmpresa', 'vinculosMotoristaVeiculo', 'mensalidades', 'planosAcessoEmpresas'])
 
 function chaveSessaoAba(nome: string): string {
   return `${nome}__sessao__${obterIdAbaSessao()}`
@@ -71,6 +74,13 @@ export function storageZustandPorAba(): StateStorage {
         )
       }
 
+      if (modoDemoAtivo() && !sessaoAba && !fatia.sessaoId && base.state) {
+        // A fresh demo tab initializes its own accounts and company catalog from the seed.
+        for (const campo of ['perfis', 'empresas', 'motoristas']) delete base.state[campo]
+      }
+      if (usarNuvemComoFonte() && base.state) {
+        for (const campo of CAMPOS_PRIVADOS) delete base.state[campo]
+      }
       return JSON.stringify({
         ...base,
         state: {
@@ -93,7 +103,7 @@ export function storageZustandPorAba(): StateStorage {
       const resto: Record<string, unknown> = {}
 
       for (const [chave, valor] of Object.entries(estado)) {
-        if (CAMPOS_SESSAO.has(chave)) fatiaSessao[chave] = valor
+        if (CAMPOS_SESSAO.has(chave) || (usarNuvemComoFonte() && CAMPOS_PRIVADOS.has(chave))) fatiaSessao[chave] = valor
         else resto[chave] = valor
       }
 

@@ -82,6 +82,7 @@ export function HourlyResumo({
       const email = perfis.find((p) => p.id === sessaoId)?.email
       const intencao = await criarIntencaoPagamento({
         bookingId: viagem.id,
+        extensaoId: ext.id,
         codigo: `${viagem.codigo}-EXT`,
         amount: ext.preco_adicional,
         platformFee: ext.valor_plataforma,

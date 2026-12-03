@@ -1,8 +1,8 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { CORS, json } from '../_shared/cors.ts'
-import { criarClienteStripe, valorEmCentavos } from '../_shared/stripe.ts'
-import { distribuirOfertasAposPagamento } from '../_shared/distribuirOfertas.ts'
+import { criarClienteStripe } from '../_shared/stripe.ts'
+import { confirmarSessao } from '../_shared/checkoutReserva.js'
 
 /**
  * Webhook Stripe — confirma pagamento só se valor bater com a viagem (ou metadata).
@@ -46,74 +46,13 @@ Deno.serve(async (req: Request) => {
   const viagemId = session.metadata?.viagem_id
   if (!viagemId) return json({ recebido: true, aviso: 'sem viagem_id' })
 
-  const paymentId =
-    typeof session.payment_intent === 'string'
-      ? session.payment_intent
-      : session.payment_intent?.id ?? session.id
-
+  if (session.metadata?.extensao_id || session.payment_status !== 'paid') return json({ recebido: true })
   const url = Deno.env.get('SUPABASE_URL')
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!url || !service) {
-    return json({ recebido: true, aviso: 'supabase admin ausente — só confirmação no cliente' })
-  }
-
+  if (!url || !service) return json({ erro: 'Supabase indisponível' }, 503)
   const admin = createClient(url, service)
-  const { data: viagem } = await admin
-    .from('trips')
-    .select('id,preco_total,payment_status')
-    .eq('id', viagemId)
-    .maybeSingle()
-
-  if (!viagem) return json({ recebido: true, aviso: 'viagem ausente' })
-
-  const esperado = valorEmCentavos(Number(viagem.preco_total))
-  const meta = session.metadata?.preco_total
-    ? valorEmCentavos(Number(session.metadata.preco_total))
-    : null
-  const alvo = meta ?? esperado
-  const pagoCentavos = Number(session.amount_total ?? 0)
-  if (Math.abs(pagoCentavos - alvo) > 1) {
-    console.warn('webhook valor divergente', { viagemId, pagoCentavos, alvo })
-    return json({ recebido: true, erro: 'valor_divergente', viagem_id: viagemId }, 200)
-  }
-
-  const agora = new Date().toISOString()
-
-  await admin
-    .from('payments')
-    .update({
-      payment_id: paymentId,
-      status: 'pago',
-      provider: 'stripe',
-      payment_method: 'stripe_checkout',
-      updated_at: agora,
-    })
-    .eq('booking_id', viagemId)
-
-  // Sempre distribui ofertas (idempotente se já pagou / já tem empresa).
-  let distribuicao: { ofertas: number; status: string }
-  try {
-    distribuicao = await distribuirOfertasAposPagamento(
-      admin,
-      viagemId,
-      'stripe_webhook',
-    )
-  } catch (err) {
-    const mensagem = err instanceof Error ? err.message : 'falha_distribuicao'
-    return json({
-      recebido: true,
-      viagem_id: viagemId,
-      payment_id: paymentId,
-      erro_distribuicao: mensagem,
-    }, 200)
-  }
-
-  return json({
-    recebido: true,
-    viagem_id: viagemId,
-    payment_id: paymentId,
-    ja_pago: viagem.payment_status === 'paid',
-    ofertas: distribuicao.ofertas,
-    status: distribuicao.status,
-  })
+  const { data: viagem, error } = await admin.from('trips').select('id,cliente_id,preco_total').eq('id',viagemId).maybeSingle()
+  if (error || !viagem) return json({ erro: 'Reserva indisponível' }, 503)
+  try { return json(await confirmarSessao(admin,session,viagem)) }
+  catch { return json({ erro: 'Falha ao confirmar a reserva' }, 409) }
 })

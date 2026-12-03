@@ -71,6 +71,7 @@ export interface Perfil {
 }
 
 export interface Empresa {
+  slug_reservas?: string
   id: string
   usuario_id: string
   nome_comercial: string
@@ -318,6 +319,9 @@ export interface ParadaHourly {
 }
 
 export interface Viagem {
+  canal_reserva?: 'direta' | 'marketplace'
+  empresa_destino_id?: string
+  empresa_destino_nome?: string
   id: string
   codigo: string
   cliente_id: string

@@ -115,3 +115,14 @@ npm run ios:sync
 ```
 
 A compilação e assinatura do `.ipa` exigem macOS, Xcode e as credenciais de distribuição da Apple. Depois, publique pela App Store ou TestFlight e substitua o aviso “em breve” na página pelo link oficial.
+
+
+### Reservas diretas por empresa
+
+Em **Empresa → Perfil**, o botão **Copiar link de reservas** fornece um endereço em `/reservar/:slug`. O cliente usa a conta do Jemani e acompanha a viagem em **Agendamentos**. A oferta de uma reserva direta é exclusiva da empresa do link e não consome cota do marketplace.
+
+As migrations [reservas diretas](supabase/migrations/20261203061341_reservas_diretas.sql) e [pagamento da reserva](supabase/migrations/20261203061347_pagamento_reserva.sql) foram aplicadas em 03/12/2026 no projeto **Jemani Company**. Os arquivos locais usam as versões registradas no histórico remoto. A versão web, as APIs e as Edge Functions foram publicadas em 03/12/2026.
+
+Use o [teste transacional com perfis fictícios](supabase/tests/reservas_diretas.sql) em uma base de teste.
+
+O Android declara o domínio `jemani.vercel.app`. Para verificar o link no aparelho, publique `/.well-known/assetlinks.json` com o pacote `com.jemani.executivemobility` e a impressão SHA-256 do certificado oficial de distribuição. No iOS, habilite Associated Domains no perfil e no target App, inclua `applinks:jemani.vercel.app` e publique `/.well-known/apple-app-site-association` com o Team ID de distribuição, o bundle ID e o caminho `/reservar/*`. Sirva ambos como JSON via HTTPS e teste tanto com o aplicativo fechado quanto aberto.

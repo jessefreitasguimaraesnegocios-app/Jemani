@@ -113,7 +113,8 @@ export function AdminSolicitacoesPage() {
               <div key={viagem.id} className="cartao admin-solicitacao-card">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-medium">{viagem.codigo}</p>
+                    {viagem.canal_reserva === 'direta' && <p>{t('direta.rotulo')} · {viagem.empresa_destino_nome}</p>}
+                <p className="font-medium">{viagem.codigo}</p>
                     <p className="admin-solicitacao-meta">
                       {viagem.origem} → {viagem.destino}
                     </p>

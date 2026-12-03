@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+import { origemReservas, retornoReserva } from '@/lib/linksReserva'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { ofertasComEmpresaCadastrada } from '@/services/filtroGravacaoNuvem'
 import { supabase } from '@/lib/supabase'
@@ -12,6 +14,9 @@ import type {
 } from '@/types'
 
 type LinhaViagem = {
+  canal_reserva?: Viagem['canal_reserva']
+  empresa_destino_id?: string | null
+  empresa_destino_nome?: string | null
   id: string
   codigo: string
   cliente_id: string
@@ -87,10 +92,12 @@ export async function cadastrarClienteNuvem(dados: {
   const db = cliente()
   if (!db) throw new Error('Supabase não configurado')
   const email = dados.email.trim().toLowerCase()
+  const retorno = retornoReserva(new URLSearchParams(window.location.search).get('retorno'))
+  const origem = Capacitor.isNativePlatform() ? origemReservas : window.location.origin
   const { data, error } = await db.auth.signUp({
     email,
     password: dados.senha,
-    options: { data: { nome: dados.nome, telefone: dados.telefone ?? '' } },
+    options: { ...(retorno && { emailRedirectTo: origem + retorno }), data: { nome: dados.nome, telefone: dados.telefone ?? '' } },
   })
   if (error) {
     const texto = error.message.toLowerCase()
@@ -205,9 +212,16 @@ async function montarContaDoUsuario(userId: string) {
   let motorista: Motorista | undefined
 
   if (perfil.tipo === 'empresa') {
-    const { data: empresas } = await db.from('companies').select('*')
-    const lista = (empresas ?? []) as Empresa[]
-    const linhaEmpresa = lista.find((item) => item.usuario_id === perfil.id) ?? lista[0]
+    const { data: propria } = await db.from('companies').select('*').eq('usuario_id', userId).order('id').limit(1).maybeSingle()
+    let linhaEmpresa = propria as Empresa | null
+    if (!linhaEmpresa) {
+      const { data: vinculo } = await db.from('company_users').select('company_id')
+        .eq('user_id', userId).order('company_id').limit(1).maybeSingle()
+      if (vinculo) {
+        const { data } = await db.from('companies').select('*').eq('id', vinculo.company_id).maybeSingle()
+        linhaEmpresa = data as Empresa | null
+      }
+    }
     if (linhaEmpresa) empresa = empresaDaLinha(linhaEmpresa)
   }
 
@@ -326,6 +340,9 @@ export function viagemDaLinha(linha: LinhaViagem): Viagem {
     id: linha.id,
     codigo: linha.codigo,
     cliente_id: linha.cliente_id,
+    canal_reserva: linha.canal_reserva ?? 'marketplace',
+    empresa_destino_id: linha.empresa_destino_id ?? undefined,
+    empresa_destino_nome: linha.empresa_destino_nome ?? undefined,
     empresa_id: linha.empresa_id ?? undefined,
     motorista_id: linha.motorista_id ?? undefined,
     veiculo_id: linha.veiculo_id ?? undefined,
@@ -432,6 +449,7 @@ export async function gravarViagemNuvem(viagem: Viagem) {
 }
 
 export type DadosCriarViagemNuvem = {
+  slugReservaDireta?: string
   id?: string
   categoria_id: string
   modalidade: 'one_way' | 'hourly'
@@ -465,7 +483,9 @@ export async function criarViagemNuvem(
     return { ok: false, erro: 'Sessão expirada. Saia e entre de novo.' }
   }
 
-  const { data, error } = await db.rpc('criar_viagem', {
+  const direta = dados.slugReservaDireta !== undefined
+  const { data, error } = await db.rpc(direta ? 'criar_viagem_direta' : 'criar_viagem', {
+    ...(direta && { p_slug: dados.slugReservaDireta }),
     p_categoria_id: dados.categoria_id,
     p_modalidade: dados.modalidade,
     p_origem: dados.origem,
@@ -506,7 +526,7 @@ export async function gravarViagemNuvemDetalhe(
   if (!uid) return { ok: false, erro: 'Sessão expirada. Saia e entre de novo.' }
 
   // Cliente dono da reserva (ou id local desalinhado): upsert com uid.
-  if (uid === viagem.cliente_id || !viagem.cliente_id) {
+  if (viagem.canal_reserva !== 'direta' && (uid === viagem.cliente_id || !viagem.cliente_id)) {
     return gravarViagensNuvemDetalhe([{ ...viagem, cliente_id: uid }])
   }
 
@@ -521,6 +541,16 @@ export async function gravarViagemNuvemDetalhe(
     return { ok: false, erro: 'Nenhuma linha atualizada (sem permissão ou id inexistente)' }
   }
   return { ok: true }
+}
+
+export async function responderReservaDireta(acao: 'aceitar' | 'recusar', viagemId: string, empresaId: string) {
+  if (!supabase) throw new Error('Supabase indisponível')
+  const { data, error } = await supabase.rpc(acao === 'aceitar' ? 'aceitar_viagem_direta' : 'recusar_viagem_direta', {
+    p_viagem_id: viagemId,
+    p_empresa_id: empresaId,
+  })
+  if (error || !data) throw new Error(error?.message ?? 'Reserva indisponível')
+  return viagemDaLinha(data as LinhaViagem)
 }
 
 export async function gravarPosicaoNuvem(viagemId: string, latitude: number, longitude: number) {
@@ -601,7 +631,7 @@ export const INTERVALO_CATALOGO_NUVEM_MS = 600_000
 
 /** Colunas usadas pelo app — evita select('*') genérico. */
 export const COLUNAS_VIAGEM =
-  'id,codigo,cliente_id,empresa_id,motorista_id,veiculo_id,categoria_id,modalidade,origem,destino,origem_lat,origem_lng,destino_lat,destino_lng,origem_place_id,destino_place_id,data_viagem,horario,duracao_contratada_minutos,inicio_agendado,fim_agendado,franquia_milhas,milhas_percorridas,horario_vencido_em,conclusao_efetiva_em,paradas_liberadas,paradas,passageiros,malas,numero_voo,nome_passageiro,observacoes,distancia_km,preco_base,taxas,preco_total,comissao_percentual,valor_plataforma,valor_empresa,status,payment_status,motorista_lat,motorista_lng,finalizado_em,finalizado_por,version,created_at,updated_at'
+  'id,codigo,cliente_id,canal_reserva,empresa_destino_id,empresa_destino_nome,empresa_id,motorista_id,veiculo_id,categoria_id,modalidade,origem,destino,origem_lat,origem_lng,destino_lat,destino_lng,origem_place_id,destino_place_id,data_viagem,horario,duracao_contratada_minutos,inicio_agendado,fim_agendado,franquia_milhas,milhas_percorridas,horario_vencido_em,conclusao_efetiva_em,paradas_liberadas,paradas,passageiros,malas,numero_voo,nome_passageiro,observacoes,distancia_km,preco_base,taxas,preco_total,comissao_percentual,valor_plataforma,valor_empresa,status,payment_status,motorista_lat,motorista_lng,finalizado_em,finalizado_por,version,created_at,updated_at'
 
 export const COLUNAS_OFERTA =
   'id,viagem_id,empresa_id,status,distancia_km,motivo,respondido_em,created_at,email_enviado_em'

@@ -13,6 +13,7 @@ export type ProvedorPagamento = 'stripe' | 'asaas' | 'teste' | 'dev_simulado'
 
 export interface IntencaoPagamento {
   bookingId: string
+  extensaoId?: string
   amount: number
   platformFee: number
   companyAmount: number
@@ -36,6 +37,7 @@ export async function criarIntencaoPagamento(
   if (stripeCheckoutDisponivel()) {
     const sessao = await criarCheckoutStripe({
       viagem_id: intencao.bookingId,
+      extensao_id: intencao.extensaoId,
       codigo: intencao.codigo ?? intencao.bookingId.slice(0, 8),
       amount: intencao.amount,
       platform_fee: intencao.platformFee,

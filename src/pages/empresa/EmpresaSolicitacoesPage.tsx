@@ -55,11 +55,11 @@ export function EmpresaSolicitacoesPage() {
     ? ofertas.find((item) => item.viagem.id === recusandoId)?.viagem
     : undefined
 
-  function aceitar(viagemId: string) {
+  async function aceitar(viagemId: string) {
     setErro('')
     setOk('')
     try {
-      const aceita = aceitarViagem(viagemId, empresa!.id)
+      const aceita = await aceitarViagem(viagemId, empresa!.id)
       const carro = veiculos.find((item) => item.id === aceita.veiculo_id)
       const nomeCarro = carro ? `${carro.marca} ${carro.modelo}` : t('comum.veiculo')
       if (aceita.motorista_id) {
@@ -75,9 +75,10 @@ export function EmpresaSolicitacoesPage() {
     }
   }
 
-  function confirmarRecusa() {
+  async function confirmarRecusa() {
     if (!recusandoId) return
-    recusarViagem(recusandoId, empresa!.id)
+    try { await recusarViagem(recusandoId, empresa!.id) }
+    catch (err) { setErro(err instanceof Error ? err.message : 'Erro ao recusar'); return }
     setRecusandoId(null)
     setOk(t('empresa.solicitacoes.recusada'))
   }
@@ -105,6 +106,7 @@ export function EmpresaSolicitacoesPage() {
                 <p className="text-xs uppercase tracking-wide text-[var(--color-gold-deep)]">
                   Nova solicitação
                 </p>
+                {viagem.canal_reserva === 'direta' && <p>{t('direta.rotulo')} · {viagem.empresa_destino_nome}</p>}
                 <h2 className="fonte-display text-3xl">{viagem.codigo}</h2>
               </div>
             </div>

@@ -10,6 +10,7 @@ import {
 } from '@/services/comissaoService'
 import {
   escolherVeiculoDaCorrida,
+  empresaPodeAtenderCorrida,
   motoristaLivreNoHorario,
   veiculoLivreNoHorario,
 } from '@/services/atendimentoEmpresa'
@@ -90,7 +91,6 @@ import {
 } from '@/services/nuvemOperacao'
 import {
   confirmarSessaoCheckoutStripe,
-  criarIntencaoPagamento,
   permitirSimulacaoPagamentoDev,
   simularPagamentoDev,
 } from '@/services/pagamentoService'
@@ -197,6 +197,7 @@ export type VisaoConvitePublico = {
 }
 
 export interface DadosReserva {
+  slugReservaDireta?: string
   modalidade?: ModalidadeViagem
   origemEndereco: EnderecoLocal
   destinoEndereco?: EnderecoLocal | null
@@ -213,6 +214,7 @@ export interface DadosReserva {
 }
 
 interface EstadoDemo {
+  empresaDaSessaoId?: string
   sessaoId: string | null
   perfis: Perfil[]
   senhas: Record<string, string>
@@ -311,8 +313,8 @@ interface EstadoDemo {
   ) => Promise<{ viagem: Viagem; urlConvite: string; enviado: boolean; modo: 'automatico' | 'gmail' }>
   consultarConvitePublico: (token: string) => Promise<VisaoConvitePublico>
   aceitarConvitePublico: (token: string) => Promise<VisaoConvitePublico>
-  aceitarViagem: (viagemId: string, empresaId: string) => Viagem
-  recusarViagem: (viagemId: string, empresaId: string) => void
+  aceitarViagem: (viagemId: string, empresaId: string) => Promise<Viagem>
+  recusarViagem: (viagemId: string, empresaId: string) => Promise<void>
   atribuirEquipe: (viagemId: string, motoristaId: string, veiculoId: string) => Viagem
   atualizarStatus: (viagemId: string, status: StatusViagem, usuarioId?: string) => Viagem
   atualizarPosicaoMotorista: (viagemId: string, latitude: number, longitude: number) => void
@@ -421,6 +423,14 @@ function normalizarViagem(v: Viagem): Viagem {
     ...v,
     modalidade: v.modalidade === 'hourly' ? 'hourly' : 'one_way',
   }
+}
+
+function limparDadosPrivados() {
+  return { empresaDaSessaoId: undefined, perfis: [], empresas: [], veiculos: [], motoristas: [],
+    viagens: [], historicos: [], atribuicoes: [], convitesOferta: [], pagamentos: [], comissoes: [],
+    despesasEmpresa: [], mensalidades: [], notificacoes: [], avaliacoes: [], auditLogs: [],
+    distribuicoes: [], turnos: [], mensagensEmpresa: [], agendamentosVeiculo: [], extensoesViagem: [],
+    avisosHourly: [], vinculosMotoristaVeiculo: [], planosAcessoEmpresas: {}, senhas: {} }
 }
 
 function estadoInicial() {
@@ -610,9 +620,9 @@ function notificar(
 function avisarClientePagamentoConfirmado(
   set: (fn: (s: EstadoDemo) => Partial<EstadoDemo>) => void,
   get: () => EstadoDemo,
-  viagem: Pick<Viagem, 'id' | 'codigo' | 'cliente_id'>,
+  viagem: Pick<Viagem, 'id' | 'codigo' | 'cliente_id' | 'canal_reserva'>,
 ) {
-  if (!viagem.cliente_id) return
+  if (!viagem.cliente_id || viagem.canal_reserva === 'direta') return
   notificar(
     set,
     get,
@@ -668,6 +678,8 @@ export const useDemoStore = create<EstadoDemo>()(
       },
 
       aplicarContaNuvem: (conta) => {
+        const trocar = usarNuvemComoFonte() && get().sessaoId !== conta.perfil.id
+        if (trocar) set(limparDadosPrivados())
         const state = get()
         const emailLimpo = conta.perfil.email.toLowerCase()
         const perfis = [
@@ -709,6 +721,7 @@ export const useDemoStore = create<EstadoDemo>()(
           veiculos,
           motoristas,
           sessaoId: conta.perfil.id,
+          empresaDaSessaoId: conta.empresa?.id,
         })
       },
 
@@ -803,7 +816,7 @@ export const useDemoStore = create<EstadoDemo>()(
         return perfil
       },
 
-      sair: () => set({ sessaoId: null }),
+      sair: () => set({ ...(usarNuvemComoFonte() ? limparDadosPrivados() : {}), sessaoId: null }),
 
       calcularPreco: (categoriaId, horario, distanciaKm) => {
         const state = get()
@@ -905,6 +918,7 @@ export const useDemoStore = create<EstadoDemo>()(
           if (!uid) throw new Error('Sessão expirada. Saia e entre de novo.')
 
           const criada = await criarViagemNuvem({
+            slugReservaDireta: dados.slugReservaDireta,
             categoria_id: dados.categoria_id,
             modalidade,
             origem: dados.origemEndereco.formatted,
@@ -986,16 +1000,13 @@ export const useDemoStore = create<EstadoDemo>()(
             viagem.id,
           )
 
-          void criarIntencaoPagamento({
-            bookingId: viagem.id,
-            amount: viagem.preco_total,
-            platformFee: viagem.valor_plataforma,
-            companyAmount: viagem.valor_empresa,
-          })
 
           return viagem
         }
 
+        const direta = dados.slugReservaDireta === undefined ? undefined
+          : state.empresas.find((empresa) => empresa.slug_reservas === dados.slugReservaDireta)
+        if (dados.slugReservaDireta !== undefined && !direta) throw new Error('Empresa indisponível')
         let precoTotal: ReturnType<typeof calcularPrecoViagem> & {
           franquia_milhas?: number
         }
@@ -1025,6 +1036,9 @@ export const useDemoStore = create<EstadoDemo>()(
 
         const viagem: Viagem = {
           id: gerarId(),
+          canal_reserva: direta ? 'direta' : 'marketplace',
+          empresa_destino_id: direta?.id,
+          empresa_destino_nome: direta?.nome_comercial,
           codigo: gerarCodigoViagem(),
           cliente_id: clienteId,
           categoria_id: dados.categoria_id,
@@ -1065,6 +1079,11 @@ export const useDemoStore = create<EstadoDemo>()(
           version: 1,
           created_at: agora,
           updated_at: agora,
+        }
+
+        if (direta && !empresaPodeAtenderCorrida({ empresa: direta, viagem, veiculos: state.veiculos,
+          viagens: state.viagens, agendamentos: state.agendamentosVeiculo }).ok) {
+          throw new Error('Empresa indisponível para este embarque, categoria ou horário')
         }
 
         const pagamento: Pagamento = {
@@ -1111,12 +1130,6 @@ export const useDemoStore = create<EstadoDemo>()(
           viagem.id,
         )
 
-        void criarIntencaoPagamento({
-          bookingId: viagem.id,
-          amount: viagem.preco_total,
-          platformFee: viagem.valor_plataforma,
-          companyAmount: viagem.valor_empresa,
-        })
 
         return viagem
       },
@@ -1659,6 +1672,7 @@ export const useDemoStore = create<EstadoDemo>()(
             }
           }
           const confirmada = await buscarViagemNuvem(viagem.id)
+          if (viagem.canal_reserva === 'direta' && confirmada?.payment_status !== 'paid') throw new Error('Aguardando confirmação do servidor')
           if (confirmada?.payment_status === 'paid') {
             get().aplicarViagemNuvem(confirmada, true)
           }
@@ -1745,6 +1759,12 @@ export const useDemoStore = create<EstadoDemo>()(
         // Edge Function (service role) confirma Stripe + marca pago + cria ofertas.
         const resultado = await confirmarSessaoCheckoutStripe(sessionId, viagemId)
         const agora = agoraIso()
+        if (viagem.canal_reserva === 'direta' && usarNuvemComoFonte()) {
+          const confirmada = await buscarViagemNuvem(viagem.id)
+          if (!confirmada || confirmada.payment_status !== 'paid') throw new Error('Aguardando confirmação do servidor')
+          if (get().sessaoId === state.sessaoId) get().aplicarViagemNuvem(confirmada, true)
+          return confirmada
+        }
         const viagemPaga: Viagem = {
           ...viagem,
           status: 'aguardando_empresa',
@@ -1817,6 +1837,19 @@ export const useDemoStore = create<EstadoDemo>()(
           throw new Error('Embarque sem coordenadas — distribuição por proximidade impossível')
         }
 
+        if (viagem.canal_reserva === 'direta') {
+          // The server atomically records the confirmation, offer and notifications.
+          if (usarNuvemComoFonte() || viagem.empresa_id || !['paid','aguardando_empresa'].includes(viagem.status)
+            || state.atribuicoes.some((a) => a.viagem_id === viagemId)) return viagem
+          const empresa = state.empresas.find((e) => e.id === viagem.empresa_destino_id)
+          const disponivel = empresa && empresaPodeAtenderCorrida({ empresa, viagem,
+            veiculos: state.veiculos, viagens: state.viagens, agendamentos: state.agendamentosVeiculo }).ok
+          const atualizada: Viagem = { ...viagem, status: disponivel ? 'aguardando_empresa' : 'expired' }
+          set({ viagens: state.viagens.map((v) => v.id === viagemId ? atualizada : v),
+            atribuicoes: disponivel ? [...state.atribuicoes, { id: gerarId(), viagem_id: viagemId,
+              empresa_id: empresa.id, status: 'oferecida', motivo: 'reserva_direta', created_at: agoraIso() }] : state.atribuicoes })
+          return atualizada
+        }
         const ofertasDaViagem = state.atribuicoes.filter((a) => a.viagem_id === viagemId)
         if (ofertasDaViagem.length > 0) {
           avisarClientePagamentoConfirmado(set, get, viagem)
@@ -1968,7 +2001,7 @@ export const useDemoStore = create<EstadoDemo>()(
 
       completarOfertasComNuvem: async (viagemId) => {
         const viagem = get().viagens.find((v) => v.id === viagemId)
-        if (!viagem || viagem.payment_status !== 'paid' || viagem.empresa_id) return
+        if (!viagem || viagem.canal_reserva === 'direta' || viagem.payment_status !== 'paid' || viagem.empresa_id) return
         if (!['paid', 'aguardando_empresa', 'oferta_enviada'].includes(viagem.status)) return
         if (typeof viagem.origem_lat !== 'number' || typeof viagem.origem_lng !== 'number') return
 
@@ -2099,7 +2132,7 @@ export const useDemoStore = create<EstadoDemo>()(
             .map((item) => item.viagem_id),
         )
         const presas = state.viagens.filter(
-          (viagem) => viagem.status === 'pending_payment' && idsPagos.has(viagem.id),
+          (viagem) => viagem.canal_reserva !== 'direta' && viagem.status === 'pending_payment' && idsPagos.has(viagem.id),
         )
         if (presas.length === 0) return
 
@@ -2171,7 +2204,7 @@ export const useDemoStore = create<EstadoDemo>()(
         const atualizadas: Viagem[] = []
 
         for (const viagem of state.viagens) {
-          if (viagem.cliente_id !== clienteId) continue
+          if (viagem.canal_reserva === 'direta' || viagem.cliente_id !== clienteId) continue
           if (viagem.payment_status !== 'paid' || viagem.empresa_id) continue
           if (!['aguardando_empresa', 'oferta_enviada', 'paid'].includes(viagem.status)) continue
           if (
@@ -2245,7 +2278,7 @@ export const useDemoStore = create<EstadoDemo>()(
           if (gravou) void gravarOfertasNuvem(novasAtribuicoes)
         })
         for (const viagem of state.viagens) {
-          if (viagem.cliente_id !== clienteId) continue
+          if (viagem.canal_reserva === 'direta' || viagem.cliente_id !== clienteId) continue
           if (viagem.payment_status !== 'paid' || viagem.empresa_id) continue
           if (!['aguardando_empresa', 'oferta_enviada', 'paid'].includes(viagem.status)) continue
           void get().completarOfertasComNuvem(viagem.id)
@@ -2257,6 +2290,7 @@ export const useDemoStore = create<EstadoDemo>()(
         const viagem = state.viagens.find((v) => v.id === viagemId)
         const empresa = state.empresas.find((e) => e.id === empresaId)
         if (!viagem) throw new Error('Viagem não encontrada')
+        if (viagem.canal_reserva === 'direta') throw new Error('Reserva direta sem convite externo')
         if (!empresa) throw new Error('Empresa não encontrada')
         if (viagem.payment_status !== 'paid') {
           throw new Error('Só é possível ofertar corridas com pagamento aprovado')
@@ -2752,8 +2786,25 @@ export const useDemoStore = create<EstadoDemo>()(
         }
       },
 
-      aceitarViagem: (viagemId, empresaId) => {
+      aceitarViagem: async (viagemId, empresaId) => {
         const state = get()
+        const direta = state.viagens.find((v) => v.id === viagemId && v.canal_reserva === 'direta')
+        if (direta) {
+          const oferta = state.atribuicoes.find((a) => a.viagem_id === viagemId && a.empresa_id === empresaId && a.status === 'oferecida')
+          if (!oferta || direta.empresa_destino_id !== empresaId) throw new Error('Oferta indisponível')
+          if (usarNuvemComoFonte()) {
+            const { responderReservaDireta } = await import('@/services/nuvemCorrida')
+            const remota = await responderReservaDireta('aceitar', viagemId, empresaId)
+            if (get().sessaoId !== state.sessaoId) throw new Error('Sessão alterada')
+            get().aplicarViagemNuvem(remota, true)
+            set((s) => ({ atribuicoes: s.atribuicoes.map((a) => a.id === oferta.id ? { ...a, status: remota.status === 'expired' ? 'expirada' : 'aceita' } : a) }))
+            if (remota.status === 'expired') throw new Error('A empresa ficou indisponível')
+            if (state.empresas.find((e) => e.id === empresaId)?.stripe_account_id && import.meta.env.VITE_STRIPE_ENABLED === 'true') {
+              void transferirParaEmpresa({ viagem_id: viagemId }).catch(() => undefined)
+            }
+            return remota
+          }
+        }
         const viagem = state.viagens.find((v) => v.id === viagemId)
         if (!viagem) throw new Error('Viagem não encontrada')
         if (viagem.payment_status !== 'paid') {
@@ -2923,8 +2974,21 @@ export const useDemoStore = create<EstadoDemo>()(
         return atualizada
       },
 
-      recusarViagem: (viagemId, empresaId) => {
+      recusarViagem: async (viagemId, empresaId) => {
         const state = get()
+        const direta = state.viagens.find((v) => v.id === viagemId && v.canal_reserva === 'direta')
+        if (direta) {
+          const oferta = state.atribuicoes.find((a) => a.viagem_id === viagemId && a.empresa_id === empresaId && a.status === 'oferecida')
+          if (!oferta || direta.empresa_destino_id !== empresaId) throw new Error('Oferta indisponível')
+          if (usarNuvemComoFonte()) {
+            const { responderReservaDireta } = await import('@/services/nuvemCorrida')
+            const remota = await responderReservaDireta('recusar', viagemId, empresaId)
+            if (get().sessaoId !== state.sessaoId) throw new Error('Sessão alterada')
+            get().aplicarViagemNuvem(remota, true)
+            set((s) => ({ atribuicoes: s.atribuicoes.map((a) => a.id === oferta.id ? { ...a, status: 'recusada' } : a) }))
+            return
+          }
+        }
         const agora = agoraIso()
         const dist =
           state.atribuicoes.find((a) => a.viagem_id === viagemId && a.empresa_id === empresaId)
@@ -2955,6 +3019,10 @@ export const useDemoStore = create<EstadoDemo>()(
         void gravarOfertasNuvem(oferta)
         const viagemRecusada = state.viagens.find((item) => item.id === viagemId)
         if (!viagemRecusada || viagemRecusada.empresa_id) return
+        if (viagemRecusada.canal_reserva === 'direta') {
+          set({ viagens: state.viagens.map((v) => v.id === viagemId ? { ...v, status: 'expired' } : v) })
+          return
+        }
         const origemOk =
           typeof viagemRecusada.origem_lat === 'number' &&
           typeof viagemRecusada.origem_lng === 'number'
@@ -3877,11 +3945,11 @@ export const useDemoStore = create<EstadoDemo>()(
 
       aplicarViagemNuvem: (viagem, silencioso = false) => {
         const atual = get().viagens.find((v) => v.id === viagem.id)
-        const fundida = fundirViagemNuvem(atual, viagem)
+        const fundida = viagem.canal_reserva === 'direta' ? (atual && atual.version > viagem.version ? atual : viagem) : fundirViagemNuvem(atual, viagem)
         const statusMudou = !atual || atual.status !== fundida.status
         const pagouAgora =
           fundida.payment_status === 'paid' && atual?.payment_status !== 'paid'
-        if (atual && nuvemEstaAtrasada(atual, viagem)) {
+        if (viagem.canal_reserva !== 'direta' && atual && nuvemEstaAtrasada(atual, viagem)) {
           void gravarViagemNuvem(fundida)
         }
 
@@ -3956,7 +4024,7 @@ export const useDemoStore = create<EstadoDemo>()(
         set({
           atribuicoes: deduplicarAtribuicoes([mesclada, ...semDuplicata]),
         })
-        if (jaExistia) return
+        if (jaExistia || oferta.motivo === 'reserva_direta') return
         const empresa = get().empresas.find((e) => e.id === oferta.empresa_id)
         const sessao = get().sessaoId
         if (!empresa || empresa.usuario_id !== sessao || oferta.status !== 'oferecida') return
@@ -3976,7 +4044,7 @@ export const useDemoStore = create<EstadoDemo>()(
       },
 
       obterEmpresaDoUsuario: (usuarioId) =>
-        get().empresas.find((e) => e.usuario_id === usuarioId),
+        get().empresas.find((e) => e.usuario_id === usuarioId || (usuarioId === get().sessaoId && e.id === get().empresaDaSessaoId)),
 
       obterMotoristaDoUsuario: (usuarioId) =>
         get().motoristas.find((m) => m.usuario_id === usuarioId),

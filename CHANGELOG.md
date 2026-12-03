@@ -2,6 +2,12 @@
 
 Registro das mudanças do Jemani.
 
+## [2026-12-03]
+
+- Reservas diretas por link no perfil da empresa, com destino persistido, oferta exclusiva e aceite conforme a configuração da parceira.
+- Confirmação transacional de pagamento e registro idempotente de repasse. O banco restringe a leitura de reservas diretas e registros relacionados aos perfis autorizados.
+- Migrations `20261203061341` e `20261203061347` aplicadas ao Supabase do Jemani Company. Versão web, APIs e Edge Functions publicadas. A validação nativa está pendente.
+
 ## [2026-12-01]
 
 ### Adicionado

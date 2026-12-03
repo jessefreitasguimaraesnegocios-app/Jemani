@@ -1,3 +1,4 @@
+import { LinksReservaNativos } from '@/components/LinksReservaNativos'
 import { lazy, Suspense, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '@/contexts/AuthContext'
@@ -42,6 +43,8 @@ const ClienteInicioPage = carregarRota(
   'ClienteInicioPage',
 )
 const ReservarPage = carregarRota(() => import('@/pages/cliente/ReservarPage'), 'ReservarPage')
+const ReservaDiretaPage = carregarRota(() => import('@/pages/cliente/ReservaDiretaPage'), 'ReservaDiretaPage')
+const FormularioReservaDireta = carregarRota(() => import('@/pages/cliente/ReservaDiretaPage'), 'FormularioReservaDireta')
 const ClienteViagensPage = carregarRota(
   () => import('@/pages/cliente/ClienteViagensPage'),
   'ClienteViagensPage',
@@ -179,6 +182,7 @@ export default function App() {
           <AvisoAtualizacaoApp />
           <BrowserRouter>
             <PrepararPushNativo />
+            <LinksReservaNativos />
             <Suspense fallback={<FallbackRota />}>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
@@ -186,12 +190,14 @@ export default function App() {
                 <Route path="/cadastrar" element={<CadastrarPage />} />
                 <Route path="/privacidade" element={<PoliticaPrivacidadePage />} />
                 <Route path="/termos" element={<TermosUsoPage />} />
+                <Route path="/reservar/:slug" element={<ReservaDiretaPage />} />
                 <Route path="/convite/:token" element={<ConviteOfertaPage />} />
 
                 <Route element={<RotaProtegida tipos={['cliente']} />}>
                   <Route path="/app" element={<LayoutCliente />}>
                     <Route index element={<ClienteInicioPage />} />
                     <Route path="reservar" element={<ReservarPage />} />
+                    <Route path="reservar/:slug" element={<FormularioReservaDireta />} />
                     <Route path="viagens" element={<ClienteViagensPage />} />
                     <Route path="historico" element={<Navigate to="/app/viagens" replace />} />
                     <Route

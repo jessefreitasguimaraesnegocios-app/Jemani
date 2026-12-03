@@ -54,7 +54,9 @@ Deno.serve(async (req: Request) => {
     if (!empresa) return json({ erro: 'Empresa não encontrada' }, 404)
 
     const dono = empresa.usuario_id === user.id
-    if (!ehAdmin(perfil) && !dono) {
+    const membro = !dono && perfil.tipo === 'empresa' && (await admin.from('company_users')
+      .select('company_id').eq('company_id',empresa.id).eq('user_id',user.id).maybeSingle()).data
+    if (!ehAdmin(perfil) && !dono && !membro) {
       return json({ erro: 'Sem permissão para transferir' }, 403)
     }
 
@@ -68,43 +70,40 @@ Deno.serve(async (req: Request) => {
       return json({ erro: 'valor_empresa inválido' }, 400)
     }
 
-    const { data: pagamentos } = await admin
-      .from('payments')
-      .select('id,stripe_transfer_id')
-      .eq('booking_id', viagemId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-    const pagamento = pagamentos?.[0]
-
-    if (pagamento?.stripe_transfer_id) {
-      return json({
-        transfer_id: pagamento.stripe_transfer_id,
-        ja_transferido: true,
-      })
-    }
+    const { data: pagamentos, error: erroPagamentos } = await admin.from('payments')
+      .select('id,stripe_transfer_id,confirma_reserva,created_at').eq('booking_id', viagemId)
+      .order('created_at').limit(100)
+    if (erroPagamentos) throw erroPagamentos
+    const anterior = pagamentos?.find((p) => p.stripe_transfer_id)
+    if (anterior) return json({ transfer_id: anterior.stripe_transfer_id, ja_transferido: true })
+    const pagamento = pagamentos?.find((p) => p.confirma_reserva) ?? pagamentos?.[0]
+    const { error: erroRegistro } = await admin.from('reserva_repasses')
+      .upsert({ viagem_id: viagemId, destino: stripeAccountId, centavos: valorEmCentavos(amount) },
+        { onConflict: 'viagem_id', ignoreDuplicates: true })
+    if (erroRegistro) throw erroRegistro
+    const { data: registro, error } = await admin.from('reserva_repasses')
+      .select('*').eq('viagem_id',viagemId).single()
+    if (error) throw error
+    if (registro.stripe_transfer_id) return json({ transfer_id: registro.stripe_transfer_id, ja_transferido: true })
 
     const stripe = criarClienteStripe()
-    const transfer = await stripe.transfers.create({
-      amount: valorEmCentavos(amount),
-      currency: 'usd',
-      destination: stripeAccountId,
-      transfer_group: viagemId,
-      metadata: {
-        viagem_id: viagemId,
-        codigo: String(viagem.codigo ?? ''),
-        solicitado_por: user.id,
-      },
-    })
-
-    if (pagamento?.id) {
-      await admin
-        .from('payments')
-        .update({
-          stripe_transfer_id: transfer.id,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', pagamento.id)
+    let transfer
+    if (Date.now() - Date.parse(registro.iniciado_em) >= 23 * 3600_000) {
+      const anteriores = await stripe.transfers.list({ transfer_group: viagemId, limit: 2 })
+      transfer = anteriores.data.find((t) => t.metadata.viagem_id === viagemId && t.destination === registro.destino && t.amount === Number(registro.centavos))
+      if (!transfer) return json({ erro: 'Repasse pendente de conciliação' }, 409)
+    } else {
+      transfer = await stripe.transfers.create({ amount: Number(registro.centavos), currency: 'usd',
+        destination: registro.destino, transfer_group: viagemId, metadata: { viagem_id: viagemId } },
+        { idempotencyKey: 'jemani-repasse-' + viagemId })
     }
+    if (pagamento) {
+      const { error } = await admin.from('payments').update({ stripe_transfer_id: transfer.id }).eq('id', pagamento.id)
+      if (error) throw error
+    }
+    const { error: erroRepasse } = await admin.from('reserva_repasses')
+      .update({ stripe_transfer_id: transfer.id }).eq('viagem_id',viagemId)
+    if (erroRepasse) throw erroRepasse
 
     return json({
       transfer_id: transfer.id,

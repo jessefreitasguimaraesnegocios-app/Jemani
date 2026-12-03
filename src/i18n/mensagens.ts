@@ -1,6 +1,16 @@
 import type { IdiomaApp } from './tipos'
 
 const pt = {
+  'direta.rotulo': 'Reserva direta',
+  'direta.reservar': 'Reserve com {empresa}',
+  'direta.indisponivel': 'Link de reserva indisponível',
+  'direta.falha': 'Não foi possível carregar o link',
+  'direta.tentar': 'Tentar novamente',
+  'direta.marketplace': 'Abrir marketplace',
+  'direta.contaCliente': 'Entre com uma conta de cliente para reservar.',
+  'direta.copiar': 'Copiar link de reservas',
+  'direta.copiado': 'Link copiado',
+  'direta.semFrota': 'Nenhum veículo disponível para esta reserva.',
   'comum.sair': 'Sair',
   'comum.entrar': 'Entrar',
   'comum.salvar': 'Salvar',
@@ -1056,6 +1066,16 @@ const pt = {
 export type ChaveTraducao = keyof typeof pt
 
 const en: Record<ChaveTraducao, string> = {
+  'direta.rotulo': 'Direct booking',
+  'direta.reservar': 'Book with {empresa}',
+  'direta.indisponivel': 'Booking link unavailable',
+  'direta.falha': 'Could not load booking link',
+  'direta.tentar': 'Try again',
+  'direta.marketplace': 'Open marketplace',
+  'direta.contaCliente': 'Sign in with a customer account to book.',
+  'direta.copiar': 'Copy booking link',
+  'direta.copiado': 'Link copied',
+  'direta.semFrota': 'No vehicles available for this booking.',
   'comum.sair': 'Log out',
   'comum.entrar': 'Sign in',
   'comum.salvar': 'Save',
@@ -2103,6 +2123,16 @@ const en: Record<ChaveTraducao, string> = {
 }
 
 const es: Record<ChaveTraducao, string> = {
+  'direta.rotulo': 'Reserva directa',
+  'direta.reservar': 'Reserva con {empresa}',
+  'direta.indisponivel': 'Enlace de reserva no disponible',
+  'direta.falha': 'No se pudo cargar el enlace',
+  'direta.tentar': 'Volver a intentar',
+  'direta.marketplace': 'Abrir marketplace',
+  'direta.contaCliente': 'Inicia sesión con una cuenta de cliente para reservar.',
+  'direta.copiar': 'Copiar enlace de reservas',
+  'direta.copiado': 'Enlace copiado',
+  'direta.semFrota': 'No hay vehículos disponibles para esta reserva.',
   'comum.sair': 'Salir',
   'comum.entrar': 'Entrar',
   'comum.salvar': 'Guardar',

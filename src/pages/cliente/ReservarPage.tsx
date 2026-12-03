@@ -40,25 +40,20 @@ const MAX_MALAS = 12
 const OPCOES_PASSAGEIROS = [1, 2, 3] as const
 const OPCOES_MALAS = [0, 1, 2] as const
 
-export function ReservarPage() {
+import type { EmpresaReservaDireta } from './ReservaDiretaPage'
+import { supabase } from '@/lib/supabase'
+import { usarNuvemComoFonte } from '@/lib/nuvemAtiva'
+
+export function ReservarPage({ empresaDireta }: { empresaDireta?: EmpresaReservaDireta } = {}) {
   const { t, locale } = usarIdioma()
   const { usuario } = useAuth()
   const navigate = useNavigate()
   const todasCategorias = useDemoStore((s) => s.categorias)
-  const veiculos = useDemoStore((s) => s.veiculos)
+  const todaFrota = useDemoStore((s) => s.veiculos)
   const empresas = useDemoStore((s) => s.empresas)
   const configuracoes = useDemoStore((s) => s.configuracoes)
   const aplicarVeiculosNuvem = useDemoStore((s) => s.aplicarVeiculosNuvem)
   const aplicarEmpresasNuvem = useDemoStore((s) => s.aplicarEmpresasNuvem)
-  const categorias = useMemo(
-    () =>
-      categoriasComFrotaDisponivel(todasCategorias, veiculos, empresas).sort((a, b) => {
-        if (a.slug === SLUG_SHIELD) return -1
-        if (b.slug === SLUG_SHIELD) return 1
-        return a.ordem - b.ordem
-      }),
-    [todasCategorias, veiculos, empresas],
-  )
   const calcularPreco = useDemoStore((s) => s.calcularPreco)
   const calcularPrecoHourlyReserva = useDemoStore((s) => s.calcularPrecoHourlyReserva)
   const criarViagem = useDemoStore((s) => s.criarViagem)
@@ -82,6 +77,32 @@ export function ReservarPage() {
   const [horario, setHorario] = useState('18:00')
   const [agoraTick, setAgoraTick] = useState(() => Date.now())
   const [passageiros, setPassageiros] = useState(2)
+  const [disponiveis, setDisponiveis] = useState<{ consulta: string; ids: Set<string> }>()
+  const consulta = empresaDireta && etapa === 2 && origemEndereco && usarNuvemComoFonte()
+    ? JSON.stringify({ p_slug: empresaDireta.slug_reservas, p_data: dataViagem, p_hora: horario,
+        p_minutos: ehHourly ? duracaoMinutos : 120, p_passageiros: passageiros,
+        p_lat: origemEndereco.latitude, p_lng: origemEndereco.longitude }) : ''
+  useEffect(() => {
+    if (!consulta || !supabase) return
+    let ativa = true
+    void supabase.rpc('frota_reserva_direta', JSON.parse(consulta)).then(({ data, error }) => {
+      if (ativa) setDisponiveis({ consulta, ids: new Set(error ? [] : (data ?? []).map((v: { id: string }) => v.id)) })
+    })
+    return () => { ativa = false }
+  }, [consulta])
+  const veiculos = useMemo(() => empresaDireta
+    ? todaFrota.filter((v) => v.empresa_id === empresaDireta.id && v.status !== 'inativo'
+        && v.capacidade >= passageiros && (!consulta || (disponiveis?.consulta === consulta && disponiveis.ids.has(v.id))))
+    : todaFrota, [empresaDireta, todaFrota, passageiros, consulta, disponiveis])
+  const categorias = useMemo(
+    () =>
+      (empresaDireta ? todasCategorias.filter((c) => c.ativo && veiculos.some((v) => v.categoria_id === c.id)) : categoriasComFrotaDisponivel(todasCategorias, veiculos, empresas)).sort((a, b) => {
+        if (a.slug === SLUG_SHIELD) return -1
+        if (b.slug === SLUG_SHIELD) return 1
+        return a.ordem - b.ordem
+      }),
+    [todasCategorias, veiculos, empresas, empresaDireta],
+  )
   const [categoriaId, setCategoriaId] = useState('')
   const [veiculoId, setVeiculoId] = useState('')
   const [frotaEscolhida, setFrotaEscolhida] = useState(false)
@@ -461,6 +482,7 @@ export function ReservarPage() {
     setErro('')
     try {
       const viagem = await criarViagem(usuario.id, {
+        slugReservaDireta: empresaDireta?.slug_reservas,
         modalidade,
         origemEndereco,
         destinoEndereco,
@@ -487,7 +509,7 @@ export function ReservarPage() {
 
   return (
     <div className="animar-entrada mx-auto max-w-2xl">
-      <h1 className="fonte-display text-3xl">{t('cliente.reservar.titulo')}</h1>
+      <h1 className="fonte-display text-3xl">{empresaDireta ? t('direta.reservar', { empresa: empresaDireta.nome_comercial }) : t('cliente.reservar.titulo')}</h1>
       <p className="mt-1 text-sm text-[var(--color-slate)]">
         {t('reserva.etapaDe', {
           atual: etapa + 1,
@@ -496,6 +518,9 @@ export function ReservarPage() {
         })}
       </p>
 
+      {empresaDireta && etapa === 2 && categorias.length === 0 && (
+        <p role="status">{consulta && disponiveis?.consulta !== consulta ? t('comum.carregando') : t('direta.semFrota')}</p>
+      )}
       {!modalidadeConfirmada ? (
         <div className="reserva-escolha">
           <p className="reserva-escolha-texto">{t('reserva.escolherTipo')}</p>

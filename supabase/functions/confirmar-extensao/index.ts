@@ -51,7 +51,7 @@ Deno.serve(async (req: Request) => {
       .maybeSingle()
     if (extErro) return json({ erro: extErro.message }, 400)
     if (!ext) return json({ erro: 'Extensão não encontrada' }, 404)
-    if (ext.status === 'pago') return json({ extensao: ext, ja_confirmada: true })
+
 
     const { data: viagem, error: viagemErro } = await admin
       .from('trips')
@@ -63,6 +63,7 @@ Deno.serve(async (req: Request) => {
       return json({ erro: 'Sem permissão' }, 403)
     }
 
+    if (ext.status === 'pago') return json({ extensao: ext, ja_confirmada: true })
     const agora = new Date().toISOString()
     let paymentDbId: string | null = ext.payment_id ?? null
     let paymentExternal = `ext_${extensaoId.slice(0, 8)}_${Date.now()}`
@@ -82,11 +83,11 @@ Deno.serve(async (req: Request) => {
       const stripe = criarClienteStripe()
       const session = await stripe.checkout.sessions.retrieve(sessionId)
       const pago =
-        session.payment_status === 'paid' || session.status === 'complete'
+        session.payment_status === 'paid' && session.currency === 'usd' && session.metadata?.extensao_id === extensaoId && session.metadata?.viagem_id === viagem.id
       if (!pago) return json({ erro: 'Pagamento Stripe ainda não confirmado', pago: false }, 409)
       const esperado = valorEmCentavos(Number(ext.preco_adicional))
       const pagoCentavos = Number(session.amount_total ?? 0)
-      if (Math.abs(pagoCentavos - esperado) > 1) {
+      if (pagoCentavos !== esperado) {
         return json({ erro: 'Valor pago não confere com a extensão' }, 409)
       }
       paymentExternal =

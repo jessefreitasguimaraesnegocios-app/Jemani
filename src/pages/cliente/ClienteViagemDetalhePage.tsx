@@ -106,7 +106,7 @@ export function ClienteViagemDetalhePage() {
             setMsg('Extensão paga via Stripe. Tempo e endereços liberados.')
           })
         : confirmarPagamentoStripe(id, usuario.id, sessionId).then(() =>
-            setMsg('Pagamento confirmado via Stripe. Corrida liberada para as empresas.'),
+            setMsg('Pagamento confirmado via Stripe. Consulte o status da viagem.'),
           )
       void tarefa
         .catch((err) => setMsg(err instanceof Error ? err.message : 'Erro ao confirmar Stripe'))
@@ -225,7 +225,7 @@ export function ClienteViagemDetalhePage() {
           .then(() => {
             window.clearInterval(stripeTimerRef.current)
             stripeTimerRef.current = 0
-            setMsg('Pagamento confirmado via Stripe. Corrida liberada para as empresas.')
+            setMsg('Pagamento confirmado via Stripe. Consulte o status da viagem.')
             setPagando(false)
             if (noAppNativo) void Browser.close().catch(() => undefined)
           })
@@ -290,7 +290,8 @@ export function ClienteViagemDetalhePage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="viagem-detalhe-olho">{t('cliente.viagens.resumoViagem')}</p>
-            <h1 className="fonte-display text-3xl">{viagem.codigo}</h1>
+            {viagem.canal_reserva === 'direta' && <p>{t('direta.rotulo')} · {viagem.empresa_destino_nome}</p>}
+                <h1 className="fonte-display text-3xl">{viagem.codigo}</h1>
             <p className="mt-1 text-[var(--color-slate)]">{rotuloRotaCliente(viagem)}</p>
           </div>
           <BadgeStatus status={viagem.status} />
@@ -303,7 +304,7 @@ export function ClienteViagemDetalhePage() {
           >
             <p className="font-medium">Aguardando pagamento</p>
             <p className="mt-1 text-sm text-[var(--color-slate)]">
-              Modo teste: toque em Simular pagamento para liberar a corrida às empresas (sem
+              Modo teste: toque em Simular pagamento para confirmar a reserva (sem
               checkout).
             </p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -317,7 +318,7 @@ export function ClienteViagemDetalhePage() {
                   setMsg('')
                   void simularPagamentoEDistribuir(viagem.id, usuario.id)
                     .then(() =>
-                      setMsg('Pagamento confirmado. Corrida liberada para as empresas.'),
+                      setMsg('Pagamento confirmado. Consulte o status da viagem.'),
                     )
                     .catch((err) =>
                       setMsg(err instanceof Error ? err.message : 'Erro ao simular pagamento'),
@@ -351,8 +352,7 @@ export function ClienteViagemDetalhePage() {
               </p>
             )}
             <p className="mt-2 text-xs text-[var(--color-slate)]">
-              Em teste, use <strong>Simular pagamento</strong> — marca pago no banco e envia às
-              empresas (sem cartão).
+              Em teste, use <strong>Simular pagamento</strong> — confirma a reserva sem cartão.
             </p>
           </div>
         )}
