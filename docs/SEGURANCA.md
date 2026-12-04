@@ -15,6 +15,10 @@ Documento gerado na auditoria de segurança. **Não contém secrets.**
 - Autocomplete de endereço prefere o proxy autenticado.
 - Simulação DEV de pagamento permanece desligada.
 
+### Raio de atendimento
+
+- O raio de atendimento é gerenciado nos formulários de **Admin → Empresas**. A migration `20261204000440` impede que usuários da empresa alterem esse campo no banco e permite a alteração por administradores ativos.
+
 ### Reservas diretas
 
 - O slug identifica a empresa na criação da reserva. O banco persiste o canal e a empresa de destino e protege o vínculo contra alteração.

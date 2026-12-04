@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BotaoSalvar } from '@/components/BotaoSalvar'
-import { CampoRaioAtendimento } from '@/components/CampoRaioAtendimento'
 import { SeletorFotoVeiculo } from '@/components/SeletorFotoVeiculo'
 import { usarIdioma } from '@/i18n/usarIdioma'
-import { raioDaEmpresa, raioInformadoValido } from '@/services/atendimentoEmpresa'
 import { useDemoStore } from '@/store/demoStore'
 import type { StatusEntidade, Veiculo } from '@/types'
 import '../empresa/EmpresaVeiculosPage.css'
@@ -17,7 +15,6 @@ export function AdminFrotaVeiculos() {
   const viagens = useDemoStore((s) => s.viagens)
   const motoristas = useDemoStore((s) => s.motoristas)
   const salvarVeiculo = useDemoStore((s) => s.salvarVeiculo)
-  const salvarEmpresa = useDemoStore((s) => s.salvarEmpresa)
   const excluirVeiculo = useDemoStore((s) => s.excluirVeiculo)
 
   const [filtroEmpresa, setFiltroEmpresa] = useState('')
@@ -31,7 +28,6 @@ export function AdminFrotaVeiculos() {
   const [capacidade, setCapacidade] = useState(4)
   const [placa, setPlaca] = useState('')
   const [motoristaFixoId, setMotoristaFixoId] = useState('')
-  const [raio, setRaio] = useState('80')
   const [status, setStatus] = useState<StatusEntidade>('disponivel')
   const [fotoUrl, setFotoUrl] = useState<string | undefined>()
   const [msg, setMsg] = useState('')
@@ -47,12 +43,6 @@ export function AdminFrotaVeiculos() {
     () => motoristas.filter((m) => m.empresa_id === empresaId && m.status !== 'inativo'),
     [motoristas, empresaId],
   )
-  const empresaFiltrada = empresas.find((e) => e.id === filtroEmpresa)
-
-  useEffect(() => {
-    if (!empresaFiltrada) return
-    setRaio(String(raioDaEmpresa(empresaFiltrada)))
-  }, [empresaFiltrada])
 
   const lista = useMemo(() => {
     const base = filtroEmpresa
@@ -198,28 +188,6 @@ export function AdminFrotaVeiculos() {
           )}
         </div>
       </div>
-
-      {empresaFiltrada && (
-        <div className="cartao space-y-3">
-          <CampoRaioAtendimento id="frota-raio" valor={raio} onChange={setRaio} />
-          <button
-            type="button"
-            className="btn-secundario"
-            onClick={() => {
-              if (!raioInformadoValido(raio)) {
-                setErro('Informe o raio de atendimento entre 1 e 500 km.')
-                setMsg('')
-                return
-              }
-              salvarEmpresa({ id: empresaFiltrada.id, raio_atendimento_km: Number(raio) })
-              setErro('')
-              setMsg(t('raio.salvo'))
-            }}
-          >
-            {t('comum.salvar')}
-          </button>
-        </div>
-      )}
 
       {(msg || erro) && (
         <p className={erro ? 'veiculo-erro' : 'veiculo-ok'}>{erro || msg}</p>

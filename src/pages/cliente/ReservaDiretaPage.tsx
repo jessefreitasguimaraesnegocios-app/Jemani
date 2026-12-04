@@ -5,6 +5,7 @@ import { usarIdioma } from '@/i18n/usarIdioma'
 import { modoDemoAtivo } from '@/lib/nuvemAtiva'
 import { supabase } from '@/lib/supabase'
 import { slugReservaValido, urlAutenticacao } from '@/lib/linksReserva'
+import { empresaDaReservaAtual, guardarEmpresaDaReserva } from '@/lib/sessaoReservaDireta'
 import { useDemoStore } from '@/store/demoStore'
 import { ReservarPage } from './ReservarPage'
 
@@ -33,7 +34,11 @@ export function ReservaDiretaPage({ interna = false }: { interna?: boolean }) {
     let ativa = true
     setResultado(undefined)
     void identificarEmpresa(slug).then(
-      (empresa) => { if (ativa) setResultado({ slug, empresa }) },
+      (empresa) => {
+        if (!ativa) return
+        if (empresa) guardarEmpresaDaReserva(empresa.slug_reservas)
+        setResultado({ slug, empresa })
+      },
       () => { if (ativa) setResultado({ slug, empresa: null, erro: true }) },
     )
     return () => { ativa = false }
@@ -41,11 +46,18 @@ export function ReservaDiretaPage({ interna = false }: { interna?: boolean }) {
 
   if (carregando || resultado?.slug !== slug) return <p role="status" className="p-6">{t('comum.carregando')}</p>
   const empresa = resultado.empresa
+  const empresaDaSessao = empresaDaReservaAtual()
   if (!empresa) return (
     <main className="cartao mx-auto my-8 max-w-lg space-y-4">
       <h1 className="fonte-display text-2xl">{t(resultado.erro ? 'direta.falha' : 'direta.indisponivel')}</h1>
       {resultado.erro && <button className="btn-secundario" onClick={() => setTentativa((n) => n + 1)}>{t('direta.tentar')}</button>}
-      <Link className="btn-primario" to="/app/reservar">{t('direta.marketplace')}</Link>
+      {empresaDaSessao === slug ? (
+        <Link className="btn-primario" to="/app">{t('comum.voltar')}</Link>
+      ) : empresaDaSessao ? (
+        <Link className="btn-primario" to={'/app/reservar/' + empresaDaSessao}>{t('comum.voltar')}</Link>
+      ) : (
+        <Link className="btn-primario" to="/app/reservar">{t('direta.marketplace')}</Link>
+      )}
     </main>
   )
   if (usuario?.tipo === 'cliente') {
@@ -70,6 +82,12 @@ export function ReservaDiretaPage({ interna = false }: { interna?: boolean }) {
   )
 }
 
-export function FormularioReservaDireta() {
-  return <ReservaDiretaPage interna />
+export function FormularioReserva() {
+  const { slug } = useParams()
+  if (slug) return <ReservaDiretaPage interna />
+
+  const empresaDaSessao = empresaDaReservaAtual()
+  return empresaDaSessao
+    ? <Navigate replace to={'/app/reservar/' + empresaDaSessao} />
+    : <ReservarPage />
 }

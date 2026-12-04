@@ -42,9 +42,8 @@ const ClienteInicioPage = carregarRota(
   () => import('@/pages/cliente/ClienteInicioPage'),
   'ClienteInicioPage',
 )
-const ReservarPage = carregarRota(() => import('@/pages/cliente/ReservarPage'), 'ReservarPage')
 const ReservaDiretaPage = carregarRota(() => import('@/pages/cliente/ReservaDiretaPage'), 'ReservaDiretaPage')
-const FormularioReservaDireta = carregarRota(() => import('@/pages/cliente/ReservaDiretaPage'), 'FormularioReservaDireta')
+const FormularioReserva = carregarRota(() => import('@/pages/cliente/ReservaDiretaPage'), 'FormularioReserva')
 const ClienteViagensPage = carregarRota(
   () => import('@/pages/cliente/ClienteViagensPage'),
   'ClienteViagensPage',
@@ -196,8 +195,7 @@ export default function App() {
                 <Route element={<RotaProtegida tipos={['cliente']} />}>
                   <Route path="/app" element={<LayoutCliente />}>
                     <Route index element={<ClienteInicioPage />} />
-                    <Route path="reservar" element={<ReservarPage />} />
-                    <Route path="reservar/:slug" element={<FormularioReservaDireta />} />
+                    <Route path="reservar/:slug?" element={<FormularioReserva />} />
                     <Route path="viagens" element={<ClienteViagensPage />} />
                     <Route path="historico" element={<Navigate to="/app/viagens" replace />} />
                     <Route

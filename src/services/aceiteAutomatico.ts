@@ -30,25 +30,3 @@ export async function liberarAceiteAutomatico(empresaId: string, liberada: boole
   if (error) throw error
   return data
 }
-
-export async function salvarRegraAceite(regra: RegraAceiteAutomatico) {
-  if (!supabase) throw new Error('Supabase indisponível')
-  const { data, error } = await supabase.rpc('configurar_aceite_automatico', {
-    p_empresa_id: regra.empresa_id,
-    p_ligada: regra.ligada,
-    p_valor_minimo_usd: regra.valor_minimo_usd,
-    p_limite_diario: regra.limite_diario,
-  }).single<RegraAceiteAutomatico>()
-
-  if (error) throw error
-  return data
-}
-
-export async function contarAceitesAutomaticosHoje(empresaId: string) {
-  if (!supabase) throw new Error('Supabase indisponível')
-  const { data, error } = await supabase.rpc('contar_aceites_automaticos_hoje', {
-    p_empresa_id: empresaId,
-  })
-  if (error) throw error
-  return Number(data ?? 0)
-}

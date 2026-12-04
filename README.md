@@ -6,7 +6,7 @@ A plataforma capta clientes, distribui solicitações para empresas parceiras e 
 
 ## Estado atual — 01/12/2026
 
-- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.160**.
+- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.162**.
 - **Produção web:** projeto Vercel **`jemani`** → [jemani.vercel.app](https://jemani.vercel.app) (único projeto ligado ao repo).
 - **Login:** visual preto e dourado com carrossel das empresas parceiras ativas e habilitadas. O acesso por e-mail, o cadastro e os links legais ficam na mesma tela. Apple e Google exibem aviso de disponibilidade futura.
 - **Cliente (nav):** 5 botões — Início, Agendamento, Reservar, Alertas, Perfil. Histórico fica **dentro do Agendamento** (ativas e viagens anteriores separadas).
@@ -120,6 +120,8 @@ A compilação e assinatura do `.ipa` exigem macOS, Xcode e as credenciais de di
 ### Reservas diretas por empresa
 
 Em **Empresa → Dashboard** e **Empresa → Perfil**, o botão **Copiar link de reservas** fornece um endereço em `/reservar/:slug`. O cliente usa a conta do Jemani e acompanha a viagem em **Agendamentos**. A oferta de uma reserva direta é exclusiva da empresa do link e não consome cota do marketplace.
+
+Após abrir um link válido, a empresa fica selecionada ao navegar pelo app. Na web o vínculo dura até fechar a aba. No Android dura enquanto a sessão do aplicativo estiver aberta.
 
 As migrations [reservas diretas](supabase/migrations/20261203061341_reservas_diretas.sql) e [pagamento da reserva](supabase/migrations/20261203061347_pagamento_reserva.sql) foram aplicadas em 03/12/2026 no projeto **Jemani Company**. Os arquivos locais usam as versões registradas no histórico remoto. A versão web, as APIs e as Edge Functions foram publicadas em 03/12/2026.
 

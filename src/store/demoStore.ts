@@ -3618,11 +3618,18 @@ export const useDemoStore = create<EstadoDemo>()(
       salvarEmpresa: (patch) => {
         const atual = get().empresas.find((e) => e.id === patch.id)
         if (!atual) throw new Error('Empresa não encontrada')
+        const gravarRaio = patch.raio_atendimento_km !== undefined
+        if (gravarRaio) {
+          const usuario = get().obterUsuario()
+          if (usuario?.tipo !== 'admin' || !usuario.ativo) {
+            throw new Error('Apenas administradores podem alterar o raio de atendimento.')
+          }
+        }
         const atualizada = { ...atual, ...patch, updated_at: agoraIso() }
         set((s) => ({
           empresas: s.empresas.map((e) => (e.id === patch.id ? atualizada : e)),
         }))
-        void gravarEmpresaNuvem(atualizada).catch(() => undefined)
+        void gravarEmpresaNuvem(atualizada, gravarRaio).catch(() => undefined)
         return atualizada
       },
 

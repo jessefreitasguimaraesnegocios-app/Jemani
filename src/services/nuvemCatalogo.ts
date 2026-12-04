@@ -292,7 +292,10 @@ export async function listarEmpresasNuvem(): Promise<Empresa[]> {
     error = completo.error
     // Colunas opcionais ausentes no banco (migration atrasada): tenta select base.
     if (error && /stripe_account_id|plano_acesso|valor_mensalidade|raio_atendimento_km/i.test(error.message)) {
-      const basico = await db.from('companies').select(COLUNAS_EMPRESA_BASE)
+      const colunas = error.message.includes('raio_atendimento_km')
+        ? COLUNAS_EMPRESA_BASE
+        : COLUNAS_EMPRESA_BASE + ',raio_atendimento_km'
+      const basico = await db.from('companies').select(colunas)
       data = basico.data
       error = basico.error
     }
@@ -353,7 +356,7 @@ export async function listarEmpresasNuvem(): Promise<Empresa[]> {
   return [...porId.values()]
 }
 
-export async function gravarEmpresaNuvem(empresa: Empresa): Promise<void> {
+export async function gravarEmpresaNuvem(empresa: Empresa, gravarRaio = false): Promise<void> {
   const db = supabase
   if (!db) return
   const base = {
@@ -375,7 +378,7 @@ export async function gravarEmpresaNuvem(empresa: Empresa): Promise<void> {
     avaliacao_media: empresa.avaliacao_media,
     comissao_percentual: empresa.comissao_percentual ?? 10,
     stripe_account_id: empresa.stripe_account_id ?? null,
-    raio_atendimento_km: empresa.raio_atendimento_km ?? null,
+    ...(gravarRaio && { raio_atendimento_km: empresa.raio_atendimento_km }),
     created_at: empresa.created_at,
     updated_at: empresa.updated_at,
   }
@@ -421,7 +424,6 @@ export async function gravarEmpresasNuvem(empresas: Empresa[]): Promise<void> {
       avaliacao_media: empresa.avaliacao_media,
       comissao_percentual: empresa.comissao_percentual ?? 10,
       stripe_account_id: empresa.stripe_account_id ?? null,
-      raio_atendimento_km: empresa.raio_atendimento_km ?? null,
       created_at: empresa.created_at,
       updated_at: empresa.updated_at,
     })),
