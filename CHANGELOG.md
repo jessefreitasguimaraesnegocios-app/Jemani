@@ -4,6 +4,7 @@ Registro das mudanças do Jemani.
 
 ## [2026-12-04]
 
+- Cupons novos usam códigos curtos com o percentual no final. O campo da reserva insere os hífens, e o Admin pode excluir cupons da lista e impedir novos usos. Migration `20261204052535` aplicada ao Supabase. APK **1.0.166**.
 - **Admin → Cupons de desconto** gera códigos de uso único em lote com o percentual escolhido e mostra o status de cada código.
 - Reservas comuns e diretas aceitam cupom e exibem o valor original, o desconto e o total antes do pagamento. O Supabase valida o cupom e registra o total usado pelo Stripe. Migration `20261204050257` aplicada ao Supabase. APK **1.0.164**.
 

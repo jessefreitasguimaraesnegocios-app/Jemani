@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { DialogoConfirmacao } from '@/components/DialogoConfirmacao'
 import { usarIdioma } from '@/i18n/usarIdioma'
 import { supabase } from '@/lib/supabase'
 import { formatarData } from '@/utils/format'
@@ -16,6 +17,9 @@ export function AdminCuponsPage() {
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
   const [mostrarCodigos, setMostrarCodigos] = useState(false)
+  const [cupomParaExcluir, setCupomParaExcluir] = useState('')
+  const [excluindo, setExcluindo] = useState('')
+  const [cupomExcluido, setCupomExcluido] = useState('')
 
   useEffect(() => {
     const db = supabase
@@ -68,6 +72,26 @@ export function AdminCuponsPage() {
     }
   }
 
+  async function excluirCupom(codigo: string) {
+    if (!supabase || excluindo) return
+    setCupomParaExcluir('')
+    setExcluindo(codigo)
+    setCupomExcluido('')
+    setErro('')
+    try {
+      const { error } = await supabase.rpc('excluir_cupom_corrida', { p_codigo: codigo })
+      if (error) throw new Error(error.message)
+      setCupons((atuais) => atuais.filter((cupom) => cupom.codigo !== codigo))
+      setLote((atual) => atual.filter((cupom) => cupom.codigo !== codigo))
+      setCopiado(false)
+      setCupomExcluido(codigo)
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : t('cupom.indisponivel'))
+    } finally {
+      setExcluindo('')
+    }
+  }
+
   return (
     <div className="animar-entrada space-y-4">
       <h1 className="fonte-display text-3xl">{t('cupom.titulo')}</h1>
@@ -91,6 +115,7 @@ export function AdminCuponsPage() {
       </form>
 
       {erro && <p role="alert" className="text-[var(--color-danger)]">{erro}</p>}
+      {cupomExcluido && <p role="status">{t('cupom.excluido', { codigo: cupomExcluido })}</p>}
       {lote.length > 0 && (
         <div className="cartao space-y-2">
           <p role="status">{t('cupom.gerados', { quantidade: lote.length })}</p>
@@ -112,7 +137,7 @@ export function AdminCuponsPage() {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-current/15">
-                  {[t('cupom.codigo'), t('cupom.desconto'), t('cupom.criado'), t('cupom.status')].map((rotulo) => (
+                  {[t('cupom.codigo'), t('cupom.desconto'), t('cupom.criado'), t('cupom.status'), t('cupom.acoes')].map((rotulo) => (
                     <th key={rotulo} scope="col" className="p-2">{rotulo}</th>
                   ))}
                 </tr>
@@ -124,6 +149,13 @@ export function AdminCuponsPage() {
                     <td className="p-2">{cupom.percentual}%</td>
                     <td className="whitespace-nowrap p-2">{formatarData(cupom.criado_em.slice(0, 10), locale)}</td>
                     <td className="whitespace-nowrap p-2">{t(cupom.utilizado ? 'cupom.usado' : 'cupom.disponivel')}</td>
+                    <td className="p-2">
+                      <button type="button" className="btn-secundario" disabled={Boolean(excluindo)}
+                        aria-label={t('cupom.excluirCodigo', { codigo: cupom.codigo })}
+                        onClick={() => setCupomParaExcluir(cupom.codigo)}>
+                        {t(excluindo === cupom.codigo ? 'comum.carregando' : 'cupom.excluir')}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -131,6 +163,18 @@ export function AdminCuponsPage() {
           </div>
         ) : <p className="text-sm">{t('cupom.vazio')}</p>}
       </section>
+
+      {cupomParaExcluir && (
+        <DialogoConfirmacao
+          titulo={t('cupom.excluirTitulo')}
+          mensagem={t('cupom.excluirConfirma', { codigo: cupomParaExcluir })}
+          rotuloConfirmar={t('cupom.excluir')}
+          rotuloCancelar={t('cupom.cancelar')}
+          perigo
+          aoCancelar={() => setCupomParaExcluir('')}
+          aoConfirmar={() => void excluirCupom(cupomParaExcluir)}
+        />
+      )}
     </div>
   )
 }

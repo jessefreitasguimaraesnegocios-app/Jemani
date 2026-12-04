@@ -28,6 +28,7 @@ import type { EnderecoLocal } from '@/types'
 import { enderecoEhAeroporto, enderecoProntoParaReserva } from '@/utils/endereco'
 import { SLUG_SHIELD } from '@/data/seed'
 import { categoriasComFrotaDisponivel } from '@/services/frotaCliente'
+import { formatarCodigoCupom } from '@/utils/cupom'
 import { formatarMoeda, gerarId } from '@/utils/format'
 import './ReservarPage.css'
 
@@ -916,7 +917,8 @@ export function ReservarPage({ empresaDireta }: { empresaDireta?: EmpresaReserva
                   <div className="mt-3">
                     <label htmlFor="reserva-cupom" className="rotulo">{t('cupom.codigo')}</label>
                     <input id="reserva-cupom" className="campo uppercase" value={cupom}
-                      onChange={(event) => setCupom(event.target.value)} maxLength={32}
+                      onChange={(event) => setCupom(formatarCodigoCupom(event.target.value))} maxLength={32}
+                      placeholder="JM-_____-__"
                       autoComplete="off" autoCapitalize="characters" spellCheck={false}
                       aria-describedby="reserva-cupom-dica" />
                     <p id="reserva-cupom-dica" className="reserva-revisao-pagamento-dica">{t('cupom.dica')}</p>

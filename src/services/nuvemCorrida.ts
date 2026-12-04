@@ -519,8 +519,11 @@ export async function criarViagemNuvem(
     console.warn('Falha ao criar viagem na nuvem', error.message)
     return { ok: false, erro: error.message }
   }
-  if (!data) return { ok: false, erro: 'Resposta vazia ao criar viagem' }
-  return { ok: true, viagem: viagemDaLinha(data as LinhaViagem) }
+  const linha = data as LinhaViagem | null
+  if (!linha?.id) {
+    return { ok: false, erro: dados.codigoCupom ? 'Cupom inválido ou já utilizado.' : 'Resposta vazia ao criar viagem' }
+  }
+  return { ok: true, viagem: viagemDaLinha(linha) }
 }
 
 export async function gravarViagemNuvemDetalhe(
