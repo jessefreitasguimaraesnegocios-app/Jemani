@@ -198,6 +198,8 @@ export type VisaoConvitePublico = {
 }
 
 export interface DadosReserva {
+  codigoCupom?: string
+  idReservaCupom?: string
   slugReservaDireta?: string
   modalidade?: ModalidadeViagem
   origemEndereco: EnderecoLocal
@@ -910,6 +912,10 @@ export const useDemoStore = create<EstadoDemo>()(
           if (!duracaoMinutos) throw new Error('Selecione a duração contratada.')
         }
 
+        if (dados.codigoCupom && !usarNuvemComoFonte()) {
+          throw new Error('Cupons de desconto exigem conexão com o Jemani.')
+        }
+
         if (usarNuvemComoFonte()) {
           const { assegurarSessaoParaEmail, obterSessaoAuthValida } = await import(
             '@/services/sessaoAuth'
@@ -924,6 +930,8 @@ export const useDemoStore = create<EstadoDemo>()(
           if (!uid) throw new Error('Sessão expirada. Saia e entre de novo.')
 
           const criada = await criarViagemNuvem({
+            id: dados.idReservaCupom,
+            codigoCupom: dados.codigoCupom,
             slugReservaDireta: dados.slugReservaDireta,
             categoria_id: dados.categoria_id,
             modalidade,
@@ -945,6 +953,7 @@ export const useDemoStore = create<EstadoDemo>()(
             observacoes: dados.observacoes,
           })
           if (!criada.ok) {
+            if (dados.codigoCupom) throw new Error(criada.erro)
             throw new Error(
               criada.erro
                 ? `Não foi possível salvar a corrida no Supabase: ${criada.erro}`

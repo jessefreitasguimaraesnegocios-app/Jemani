@@ -338,6 +338,8 @@ export interface ParadaHourly {
 }
 
 export interface Viagem {
+  desconto_percentual?: number
+  desconto_valor?: number
   canal_reserva?: 'direta' | 'marketplace'
   empresa_destino_id?: string
   empresa_destino_nome?: string

@@ -6,7 +6,7 @@ A plataforma capta clientes, distribui solicitações para empresas parceiras e 
 
 ## Estado atual — 01/12/2026
 
-- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.163**.
+- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.164**.
 - **Produção web:** projeto Vercel **`jemani`** → [jemani.vercel.app](https://jemani.vercel.app) (único projeto ligado ao repo).
 - **Login:** visual preto e dourado com carrossel das empresas parceiras ativas e habilitadas. O acesso por e-mail, o cadastro e os links legais ficam na mesma tela. Apple e Google exibem aviso de disponibilidade futura.
 - **Cliente (nav):** 5 botões — Início, Agendamento, Reservar, Alertas, Perfil. Histórico fica **dentro do Agendamento** (ativas e viagens anteriores separadas).
@@ -128,3 +128,9 @@ As migrations [reservas diretas](supabase/migrations/20261203061341_reservas_dir
 Use o [teste transacional com perfis fictícios](supabase/tests/reservas_diretas.sql) em uma base de teste.
 
 O APK Android 1.0.158 inclui a rota de reservas diretas. O arquivo `/.well-known/assetlinks.json` associa `jemani.vercel.app` ao pacote `com.jemani.executivemobility` e ao certificado usado no APK distribuído. No iOS, habilite Associated Domains no perfil e no target App, inclua `applinks:jemani.vercel.app` e publique `/.well-known/apple-app-site-association` com o Team ID de distribuição, o bundle ID e o caminho `/reservar/*`. Sirva ambos como JSON via HTTPS e teste tanto com o aplicativo fechado quanto aberto.
+
+### Cupons de desconto
+
+Em **Admin → Cupons de desconto**, escolha a quantidade de códigos e o desconto percentual. O painel permite copiar o lote e consultar quais códigos foram usados.
+
+Na revisão de uma reserva comum ou direta, o cliente pode inserir um código. O Supabase calcula o desconto e vincula o cupom a uma única reserva ao criá-la. Antes do pagamento, o cliente vê o valor original, o desconto e o total que será cobrado pelo Stripe.

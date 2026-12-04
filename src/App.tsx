@@ -147,6 +147,7 @@ const AdminCategoriasPage = carregarRota(
   () => import('@/pages/admin/AdminCategoriasPage'),
   'AdminCategoriasPage',
 )
+const AdminCuponsPage = carregarRota(() => import('@/pages/admin/AdminCuponsPage'), 'AdminCuponsPage')
 const AdminPrecosPage = carregarRota(
   () => import('@/pages/admin/AdminPrecosPage'),
   'AdminPrecosPage',
@@ -243,6 +244,7 @@ export default function App() {
                     <Route path="comissoes" element={<AdminComissoesPage />} />
                     <Route path="categorias" element={<AdminCategoriasPage />} />
                     <Route path="precos" element={<AdminPrecosPage />} />
+                    <Route path="cupons" element={<AdminCuponsPage />} />
                     <Route path="configuracoes" element={<AdminConfiguracoesPage />} />
                     <Route path="perfil" element={<AdminPerfilPage />} />
                   </Route>

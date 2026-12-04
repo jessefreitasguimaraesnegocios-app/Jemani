@@ -2,6 +2,11 @@
 
 Registro das mudanças do Jemani.
 
+## [2026-12-04]
+
+- **Admin → Cupons de desconto** gera códigos de uso único em lote com o percentual escolhido e mostra o status de cada código.
+- Reservas comuns e diretas aceitam cupom e exibem o valor original, o desconto e o total antes do pagamento. O Supabase valida o cupom e registra o total usado pelo Stripe. Migration `20261204050257` aplicada ao Supabase. APK **1.0.164**.
+
 ## [2026-12-03]
 
 - Menu de **Aceite automático** restaurado em **Novas solicitações** para empresas liberadas. O raio de atendimento permanece no cadastro e na edição pelo Admin. APK **1.0.163**.

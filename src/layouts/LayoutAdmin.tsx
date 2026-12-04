@@ -13,6 +13,7 @@ import {
   Wallet,
   Percent,
   BadgeDollarSign,
+  Ticket,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { usarIdioma } from '@/i18n/usarIdioma'
@@ -32,6 +33,7 @@ const links: Array<{ to: string; chave: ChaveTraducao; icon: typeof Car; end?: b
   { to: '/admin/comissoes', chave: 'nav.admin.comissoes', icon: Percent },
   { to: '/admin/categorias', chave: 'nav.admin.categorias', icon: Tags },
   { to: '/admin/precos', chave: 'nav.admin.precos', icon: BadgeDollarSign },
+  { to: '/admin/cupons', chave: 'cupom.titulo', icon: Ticket },
   { to: '/admin/configuracoes', chave: 'nav.admin.configuracoes', icon: Settings },
   { to: '/admin/perfil', chave: 'nav.admin.perfil', icon: User },
 ]

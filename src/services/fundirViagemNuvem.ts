@@ -51,6 +51,11 @@ export function fundirViagemNuvem(atual: Viagem | undefined, nuvem: Viagem): Via
     veiculo_id: nuvem.veiculo_id ?? atual.veiculo_id,
     motorista_lat: nuvem.motorista_lat ?? atual.motorista_lat,
     motorista_lng: nuvem.motorista_lng ?? atual.motorista_lng,
+    ...(nuvem.desconto_valor != null && {
+      desconto_percentual: nuvem.desconto_percentual,
+      desconto_valor: nuvem.desconto_valor,
+      preco_total: nuvem.preco_total,
+    }),
     comissao_percentual: nuvem.comissao_percentual,
     valor_plataforma: nuvem.valor_plataforma,
     valor_empresa: nuvem.valor_empresa,

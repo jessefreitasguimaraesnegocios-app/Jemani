@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Check, Luggage, User } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { CampoEndereco } from '@/components/CampoEndereco'
@@ -28,7 +28,7 @@ import type { EnderecoLocal } from '@/types'
 import { enderecoEhAeroporto, enderecoProntoParaReserva } from '@/utils/endereco'
 import { SLUG_SHIELD } from '@/data/seed'
 import { categoriasComFrotaDisponivel } from '@/services/frotaCliente'
-import { formatarMoeda } from '@/utils/format'
+import { formatarMoeda, gerarId } from '@/utils/format'
 import './ReservarPage.css'
 
 const ETAPAS: ChaveTraducao[] = [
@@ -122,6 +122,8 @@ export function ReservarPage({ empresaDireta }: { empresaDireta?: EmpresaReserva
   const [observacoes, setObservacoes] = useState('')
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [cupom, setCupom] = useState('')
+  const tentativaCupom = useRef<{ dados: string; id: string }>(null)
 
   const definirOrigem = useCallback((endereco: EnderecoLocal | null) => {
     setOrigemEndereco(endereco)
@@ -481,7 +483,9 @@ export function ReservarPage({ empresaDireta }: { empresaDireta?: EmpresaReserva
     setEnviando(true)
     setErro('')
     try {
-      const viagem = await criarViagem(usuario.id, {
+      const codigoCupom = cupom.trim().toUpperCase()
+      const dados = {
+        codigoCupom: codigoCupom || undefined,
         slugReservaDireta: empresaDireta?.slug_reservas,
         modalidade,
         origemEndereco,
@@ -497,6 +501,14 @@ export function ReservarPage({ empresaDireta }: { empresaDireta?: EmpresaReserva
         nome_passageiro: nomePassageiro.trim(),
         observacoes: montarObservacoes(),
         distancia_km: ehHourly ? undefined : rota?.distanciaKm,
+      }
+      const assinatura = codigoCupom ? JSON.stringify(dados) : ''
+      if (assinatura && tentativaCupom.current?.dados !== assinatura) {
+        tentativaCupom.current = { dados: assinatura, id: gerarId() }
+      }
+      const viagem = await criarViagem(usuario.id, {
+        ...dados,
+        idReservaCupom: assinatura ? tentativaCupom.current?.id : undefined,
       })
       // Revisão + pagamento ficam na tela da viagem (sem passo 4 separado).
       navigate(`/app/viagens/${viagem.id}`)
@@ -900,6 +912,16 @@ export function ReservarPage({ empresaDireta }: { empresaDireta?: EmpresaReserva
                   </p>
                 </div>
                 <p className="reserva-revisao-pagamento-dica">{t('reserva.irPagamentoDica')}</p>
+                {usarNuvemComoFonte() && (
+                  <div className="mt-3">
+                    <label htmlFor="reserva-cupom" className="rotulo">{t('cupom.codigo')}</label>
+                    <input id="reserva-cupom" className="campo uppercase" value={cupom}
+                      onChange={(event) => setCupom(event.target.value)} maxLength={32}
+                      autoComplete="off" autoCapitalize="characters" spellCheck={false}
+                      aria-describedby="reserva-cupom-dica" />
+                    <p id="reserva-cupom-dica" className="reserva-revisao-pagamento-dica">{t('cupom.dica')}</p>
+                  </div>
+                )}
               </div>
             ) : (
               <p className="reserva-escolha-frota-dica">{t('reserva.escolhaVeiculo')}</p>

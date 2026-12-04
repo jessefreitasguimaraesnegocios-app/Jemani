@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { confirmarSessao } from '../../../supabase/functions/_shared/checkoutReserva.js'
+import { abrirCheckout, confirmarSessao } from '../../../supabase/functions/_shared/checkoutReserva.js'
 
 const viagem = { id: 'corrida', cliente_id: 'cliente', preco_total: 80 }
 const sessao = {
@@ -30,5 +30,16 @@ describe('confirmação de checkout', () => {
     expect(db.rpc).toHaveBeenCalledWith('confirmar_pagamento_reserva', expect.objectContaining({
       p_viagem_id: viagem.id, p_session_id: sessao.id, p_centavos: 8000,
     }))
+  })
+})
+
+describe('checkout com desconto', () => {
+  it('envia ao Stripe o valor com desconto persistido no servidor', async () => {
+    const criar = vi.fn().mockResolvedValue({ id: 'cs_teste', url: 'https://checkout.stripe.test' })
+    const resultado = await abrirCheckout({}, { checkout: { sessions: { create: criar } } },
+      { ...viagem, preco_total: 82.37 }, { amount: 100 }, 'https://jemani.vercel.app')
+
+    expect(resultado.amount).toBe(82.37)
+    expect(criar.mock.calls[0][0].line_items[0].price_data.unit_amount).toBe(8237)
   })
 })

@@ -303,6 +303,22 @@ export function ClienteViagemDetalhePage() {
             className="mt-4 rounded-xl border border-[var(--color-gold)] bg-[rgba(184,149,108,0.12)] p-4"
           >
             <p className="font-medium">Aguardando pagamento</p>
+            {viagem.desconto_valor != null && (
+              <dl className="mt-3 space-y-1 text-sm">
+                <div className="flex justify-between gap-2">
+                  <dt>{t('cupom.subtotal')}</dt>
+                  <dd>{formatarMoeda(viagem.preco_total + viagem.desconto_valor, locale)}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>{t('cupom.desconto')} ({viagem.desconto_percentual}%)</dt>
+                  <dd>−{formatarMoeda(viagem.desconto_valor, locale)}</dd>
+                </div>
+                <div className="flex justify-between gap-2 font-semibold">
+                  <dt>{t('cupom.total')}</dt>
+                  <dd>{formatarMoeda(viagem.preco_total, locale)}</dd>
+                </div>
+              </dl>
+            )}
             <p className="mt-1 text-sm text-[var(--color-slate)]">
               Modo teste: toque em Simular pagamento para confirmar a reserva (sem
               checkout).
