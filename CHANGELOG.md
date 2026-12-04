@@ -4,6 +4,8 @@ Registro das mudanças do Jemani.
 
 ## [2026-12-03]
 
+- Menu de **Aceite automático** restaurado em **Novas solicitações** para empresas liberadas. O raio de atendimento permanece no cadastro e na edição pelo Admin. APK **1.0.163**.
+
 - A empresa da reserva direta acompanha a sessão quando o cliente navega entre telas. O menu de aceite automático saiu de Novas solicitações e o raio ficou restrito ao cadastro e à edição no Admin. Migration `20261204000440` aplicada ao Supabase. APK **1.0.162**.
 
 - Novo login com carrossel de parceiras consultado pelo Supabase. A migration `20261203160254` expõe somente nomes comerciais das empresas elegíveis. APK **1.0.160**.

@@ -6,7 +6,7 @@ A plataforma capta clientes, distribui solicitações para empresas parceiras e 
 
 ## Estado atual — 01/12/2026
 
-- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.162**.
+- **APK:** gerar com `npm run android:apk` → `public/downloads/jemani-android.apk` (versão no `versao-android.json`). Atual: **1.0.163**.
 - **Produção web:** projeto Vercel **`jemani`** → [jemani.vercel.app](https://jemani.vercel.app) (único projeto ligado ao repo).
 - **Login:** visual preto e dourado com carrossel das empresas parceiras ativas e habilitadas. O acesso por e-mail, o cadastro e os links legais ficam na mesma tela. Apple e Google exibem aviso de disponibilidade futura.
 - **Cliente (nav):** 5 botões — Início, Agendamento, Reservar, Alertas, Perfil. Histórico fica **dentro do Agendamento** (ativas e viagens anteriores separadas).
